@@ -162,10 +162,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val prefetchThumbs: suspend (List<String>) -> Unit = { urls ->
             val loader = coil.Coil.imageLoader(appContext)
             for (url in urls) {
-                // execute() suspends until done — one image in flight at a time,
-                // and a no-op for anything already in the disk cache.
+                // execute() suspends until done — one image in flight at a time.
+                // Only the disk cache is wanted, but execute() always decodes: at
+                // full size that was a hardware bitmap per thumbnail, held in
+                // graphics memory until a GC, and a whole-catalog warm starved a
+                // 2 GB TV. A 1 px software decode keeps the download, drops the cost.
                 runCatching {
-                    loader.execute(coil.request.ImageRequest.Builder(appContext).data(url).build())
+                    loader.execute(coil.request.ImageRequest.Builder(appContext).data(url)
+                        .size(1)
+                        .allowHardware(false)
+                        .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+                        .build())
                 }
             }
         }
