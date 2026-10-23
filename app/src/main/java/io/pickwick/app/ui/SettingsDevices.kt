@@ -488,6 +488,10 @@ internal fun PhoneDevicesSection(
 
 @Composable
 internal fun UpdateSection(tv: Boolean = false, onUpdateFound: () -> Unit = {}) {
+    if (BuildConfig.UPDATE_MANIFEST_URL.isBlank()) {
+        Text("Pickwick Home ${BuildConfig.VERSION_NAME} · Updates installed locally")
+        return
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val updater = remember { Updater(context.applicationContext) }
     val scope = rememberCoroutineScope()

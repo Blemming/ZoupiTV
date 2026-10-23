@@ -28,17 +28,17 @@ android {
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        applicationId = "io.pickwick.app"
+        applicationId = "io.pickwick.home"
         minSdk = 26 // adaptive icons; every realistic target device is far above this
         targetSdk = 34
-        versionCode = 33
-        versionName = "0.10.0"
+        versionCode = 34
+        versionName = "0.10.0-home.1"
 
         // Self-update manifest: JSON with versionCode/versionName/apkUrl.
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"https://raw.githubusercontent.com/itcon-pty-au/pickwick/main/version.json\""
+            "\"\""
         )
 
         // Community channel directory — same JSON the pickwick.tv browse page
@@ -91,6 +91,7 @@ android {
     }
     testBuildType = "release"
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -138,6 +139,7 @@ gradle.taskGraph.whenReady {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation("com.hierynomus:smbj:0.14.0")
     implementation("com.rapid7.client:dcerpc:0.12.13") {
         exclude(group = "com.google.guava", module = "guava")

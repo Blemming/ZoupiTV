@@ -282,7 +282,7 @@ internal fun PairingPanel(configStore: ConfigStore, tv: Boolean = false) {
     } else {
         // No secret in the QR: it only says where to *ask*. New phones need
         // approval on the already-paired phone before they can administer.
-        val deviceName = java.net.URLEncoder.encode(android.os.Build.MODEL ?: "TV", "UTF-8")
+        val deviceName = java.net.URLEncoder.encode("${android.os.Build.MODEL ?: "TV"} - Pickwick Home", "UTF-8")
         QrImage("pickwick://pair?name=$deviceName&host=$ip&port=${server.port}")
     }
 

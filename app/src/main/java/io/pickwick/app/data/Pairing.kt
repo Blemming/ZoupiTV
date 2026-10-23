@@ -294,7 +294,8 @@ class LanServer(
 
     fun start() {
         if (serverSocket != null) return
-        for (candidate in PORT_RANGE) {
+        // Reserve the official app's usual port so phones can keep both TV entries.
+        for (candidate in PORT_RANGE.drop(1)) {
             try {
                 serverSocket = ServerSocket(candidate)
                 port = candidate
