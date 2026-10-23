@@ -42,14 +42,14 @@ jobs:
       - name: Unit tests (non-network)
         run: >
           ./gradlew :app:testDebugUnitTest
-          --tests "io.pickwick.app.AiScreenerTest"
-          --tests "io.pickwick.app.ConfigSecretsTest"
-          --tests "io.pickwick.app.ConfigStoreJsonTest"
-          --tests "io.pickwick.app.EndpointSafetyTest"
-          --tests "io.pickwick.app.RetryPolicyTest"
-          --tests "io.pickwick.app.WhitelistParserTest"
-          --tests "io.pickwick.app.DirectorySubmitterTest"
-          --tests "io.pickwick.app.WhitelistExporterTest"
+          --tests "io.zoupitv.app.AiScreenerTest"
+          --tests "io.zoupitv.app.ConfigSecretsTest"
+          --tests "io.zoupitv.app.ConfigStoreJsonTest"
+          --tests "io.zoupitv.app.EndpointSafetyTest"
+          --tests "io.zoupitv.app.RetryPolicyTest"
+          --tests "io.zoupitv.app.WhitelistParserTest"
+          --tests "io.zoupitv.app.DirectorySubmitterTest"
+          --tests "io.zoupitv.app.WhitelistExporterTest"
 
       - name: Upload test report
         if: failure()

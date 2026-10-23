@@ -1,4 +1,7 @@
-# Pickwick — working notes for Claude
+# ZoupiTV — working notes for Claude
+
+This is the **ZoupiTV** fork. See [FORK.md](FORK.md) for the full list of
+changes from upstream and [LOGS.md](LOGS.md) (via FORK.md) for the work log.
 
 A parent-curated YouTube front-end for Google TV and phones. Kotlin + Jetpack
 Compose, Media3/ExoPlayer for playback, NewPipeExtractor for extraction. No
@@ -14,11 +17,11 @@ performance requirement, not a preference.
 gradlew assembleRelease
 ```
 
-APK lands at `app/build/outputs/apk/release/pickwick.apk` (renamed in Gradle;
-keep the asset name constant so `releases/latest/download/pickwick.apk` — the
+APK lands at `app/build/outputs/apk/release/zoupitv.apk` (renamed in Gradle;
+keep the asset name constant so `releases/latest/download/zoupitv.apk` — the
 Downloader-code URL — never goes stale). Release builds are signed with the
-**real release keystore** — `PICKWICK_KEYSTORE` (plus `_PASSWORD`,
-`PICKWICK_KEY_ALIAS`, `PICKWICK_KEY_PASSWORD`) in `local.properties` or the
+**real release keystore** — `ZOUPITV_KEYSTORE` (plus `_PASSWORD`,
+`ZOUPITV_KEY_ALIAS`, `ZOUPITV_KEY_PASSWORD`) in `local.properties` or the
 environment. There is deliberately no debug-key fallback: release packaging
 fails if the key is absent, because that key is the sole trust anchor for
 self-update and Android refuses in-place upgrades across a signature change.
@@ -49,7 +52,7 @@ device-local setting that does **not** survive a reinstall, so re-run it every
 time:
 
 ```
-adb shell cmd package compile -m speed -f io.pickwick.app
+adb shell cmd package compile -m speed -f io.zoupitv.app
 ```
 
 If a change is supposed to make startup faster or slower, measure it rather than
@@ -57,7 +60,7 @@ asserting it. `-S` forces a genuine cold start; without it you will silently
 measure a warm launch and get `TotalTime: 0`:
 
 ```
-adb shell am start -S -W -n io.pickwick.app/.ui.MainActivity
+adb shell am start -S -W -n io.zoupitv.app/.ui.MainActivity
 ```
 
 Take three samples and read `TotalTime` (milliseconds to first frame). Watch

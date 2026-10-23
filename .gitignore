@@ -6,6 +6,7 @@ local.properties
 *.iml
 .DS_Store
 /captures
+/releases/
 .externalNativeBuild
 .cxx
 # Release signing material never belongs in the repo (see app/build.gradle.kts).

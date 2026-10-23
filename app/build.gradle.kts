@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Release signing. PICKWICK_KEYSTORE (local.properties or the environment)
+// Release signing. ZOUPITV_KEYSTORE (local.properties or the environment)
 // must point at the real release keystore; release builds fail without it.
 // There is deliberately no debug-key fallback: the release key is the sole
 // trust anchor for self-update, and Android refuses an in-place upgrade across
@@ -20,25 +20,25 @@ val signingProps = Properties().apply {
 fun signingProp(name: String): String? =
     (signingProps.getProperty(name) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
 
-val releaseKeystore: String? = signingProp("PICKWICK_KEYSTORE")
+val releaseKeystore: String? = signingProp("ZOUPITV_KEYSTORE")
 
 android {
-    namespace = "io.pickwick.app"
+    namespace = "io.zoupitv.app"
     compileSdk = 34
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        applicationId = "io.pickwick.app"
+        applicationId = "io.zoupitv.app"
         minSdk = 26 // adaptive icons; every realistic target device is far above this
         targetSdk = 34
-        versionCode = 33
-        versionName = "0.10.0"
+        versionCode = 37
+        versionName = "0.10.0-home.4"
 
         // Self-update manifest: JSON with versionCode/versionName/apkUrl.
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"https://raw.githubusercontent.com/itcon-pty-au/pickwick/main/version.json\""
+            "\"\""
         )
 
         // Community channel directory — same JSON the pickwick.tv browse page
@@ -76,9 +76,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = signingProp("PICKWICK_KEYSTORE_PASSWORD")
-                keyAlias = signingProp("PICKWICK_KEY_ALIAS")
-                keyPassword = signingProp("PICKWICK_KEY_PASSWORD")
+                storePassword = signingProp("ZOUPITV_KEYSTORE_PASSWORD")
+                keyAlias = signingProp("ZOUPITV_KEY_ALIAS")
+                keyPassword = signingProp("ZOUPITV_KEY_PASSWORD")
             }
         }
     }
@@ -91,6 +91,7 @@ android {
     }
     testBuildType = "release"
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -106,13 +107,13 @@ android {
     }
 
     // Parents see this filename in download bars and release assets. Kept
-    // constant (no version suffix) so releases/latest/download/pickwick.apk
+    // constant (no version suffix) so releases/latest/download/zoupitv.apk
     // never goes stale — the version lives in the release tag.
     applicationVariants.all {
         if (buildType.name == "release") {
             outputs.all {
                 (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
-                    .outputFileName = "pickwick.apk"
+                    .outputFileName = "zoupitv.apk"
             }
         }
     }
@@ -130,14 +131,15 @@ gradle.taskGraph.whenReady {
     }
     if (wantsRelease && releaseKeystore == null) {
         error(
-            "Release builds need the real signing key: set PICKWICK_KEYSTORE " +
-                "(plus _PASSWORD, PICKWICK_KEY_ALIAS, PICKWICK_KEY_PASSWORD) in " +
+            "Release builds need the real signing key: set ZOUPITV_KEYSTORE " +
+                "(plus _PASSWORD, ZOUPITV_KEY_ALIAS, ZOUPITV_KEY_PASSWORD) in " +
                 "local.properties or the environment."
         )
     }
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation("com.hierynomus:smbj:0.14.0")
     implementation("com.rapid7.client:dcerpc:0.12.13") {
         exclude(group = "com.google.guava", module = "guava")

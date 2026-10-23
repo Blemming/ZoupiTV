@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "pickwick"
+rootProject.name = "zoupitv"
 include(":app")
