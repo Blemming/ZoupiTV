@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -417,12 +418,13 @@ private fun HomeHeader(
 @Composable
 internal fun TvHomeRows(
     channels: List<Source>,
+    explore: List<VideoItem>,
+    onShuffle: () -> Unit,
     newBadges: Set<String>,
     keepWatching: List<VideoItem>,
     onPlay: (VideoItem) -> Unit,
     onDismissKeepWatching: (VideoItem) -> Unit,
     onOpen: (Source) -> Unit,
-    onSurprise: () -> Unit,
     onOpenWatchlist: () -> Unit,
     hasNetworkCatalogs: Boolean = false,
     onOpenNetworkCatalogs: () -> Unit = {},
@@ -515,9 +517,42 @@ internal fun TvHomeRows(
             }
         }
 
-        item(key = "explore") {
+        if (channels.isNotEmpty()) {
+            item(key = "explore-heading") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TvRowTitle("Explore")
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(onClick = onShuffle, modifier = Modifier.tvFocusHighlight()) {
+                        Text("🎲 Shuffle")
+                    }
+                }
+            }
+            if (explore.isEmpty()) item(key = "explore-empty") {
+                Text("No videos ready to explore yet.", modifier = Modifier.padding(8.dp))
+            }
+            items(explore.chunked(3), key = { row -> "explore-${row.first().video.url}" }) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    row.forEach { item ->
+                        key(item.video.url) {
+                            Box(Modifier.weight(1f)) {
+                                VideoTile(item, null, onPlay, null, emptySet(), emptySet(), false)
+                            }
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+
+        item(key = "library") {
             Column {
-                TvRowTitle("Explore")
+                TvRowTitle("Library")
                 CompositionLocalProvider(
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
                 ) {
@@ -528,17 +563,17 @@ internal fun TvHomeRows(
                         // Lined-up videos lead the row while any exist.
                         if (hasQueue) {
                             item(key = "queue") {
-                                QueueTile(Modifier.width(150.dp), onOpenQueue)
+                                QueueTile(
+                                    (if (channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                    else Modifier).width(150.dp), onOpenQueue
+                                )
                             }
                         }
-                        item(key = "surprise") {
-                            SurpriseTile(
-                                (if (channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus) else Modifier).width(150.dp),
-                                onSurprise
-                            )
-                        }
                         item(key = "watchlist") {
-                            WatchlistTile(Modifier.width(150.dp), onOpenWatchlist)
+                            WatchlistTile(
+                                (if (!hasQueue && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                else Modifier).width(150.dp), onOpenWatchlist
+                            )
                         }
                         if (hasNetworkCatalogs) {
                             item(key = "network-catalogs") {

@@ -508,7 +508,7 @@ class MainViewModel(
         }
 
     /** Update home-screen tiles without ever disturbing the screen the kid is on. */
-    private suspend fun publishChannels(channels: List<Source>) {
+    private suspend fun publishChannels(channels: List<Source>, updateExplore: Boolean = true) {
         // distinctBy: two whitelist entries (URL form + UC id) can canonicalize
         // to the same channel — duplicate grid keys crash Compose.
         val distinct = channels.distinctBy { it.id }
@@ -524,7 +524,30 @@ class MainViewModel(
             newBadges = badges,
             loading = if (onHome) false else _state.value.loading
         )
+        if (updateExplore) publishExplore()
     }
+
+    private var exploreRevision = 0
+    private var exploreReady = false
+
+    private suspend fun publishExplore(shuffle: Boolean = false) {
+        if (!exploreReady) return
+        val revision = ++exploreRevision
+        val allowed = sources
+        val previous = if (shuffle) emptyList() else _state.value.explore
+        val items = withContext(Dispatchers.IO) {
+            val groups = allowed.distinctBy { it.id }.map { source ->
+                annotated(includeFinished = true, videos = videoCache.load(source.id))
+                    .map { it.copy(source = source) }
+            }
+            exploreMix(groups, previous)
+        }
+        if (exploreReady && revision == exploreRevision && sources == allowed) {
+            _state.value = _state.value.copy(explore = items)
+        }
+    }
+
+    fun shuffleExplore() = viewModelScope.launch { publishExplore(shuffle = true) }
 
     private var refreshInFlight = false
 
@@ -541,13 +564,14 @@ class MainViewModel(
             return@launch
         }
         refreshInFlight = true
+        exploreReady = false
         if (userInitiated) _state.value = _state.value.copy(refreshing = true)
 
         // Paint instantly from the last successful run while the fresh list loads.
         val cached = sourceCache.load()
         if (cached.isNotEmpty()) {
             sources = cached
-            publishChannels(cached)
+            publishChannels(cached, updateExplore = false)
         } else if (_state.value.screen == Screen.Home) {
             _state.value = _state.value.copy(loading = true)
         }
@@ -617,6 +641,7 @@ class MainViewModel(
                 names(provisional)
                 notes(provisional)
                 sources = visible(provisional)
+                exploreReady = true
                 publishChannels(sources)
                 // hiddenChannelNames just settled — re-derive the offline badges.
                 refreshDownloadState()
@@ -687,6 +712,7 @@ class MainViewModel(
                 crawler?.harvestPage1(source, videos)
             }
         }
+        publishExplore()
     }
 
     /**
@@ -727,6 +753,7 @@ class MainViewModel(
             )
             channel?.let { publishChannel(it) }
             if (onSearch) onSearchVerdicts()
+            publishExplore()
         }
     }
 
@@ -823,8 +850,8 @@ class MainViewModel(
         if (_state.value.scrollTo != null) _state.value = _state.value.copy(scrollTo = null)
     }
 
-    private fun annotated(includeFinished: Boolean): List<VideoItem> =
-        rawVideos.mapNotNull { video ->
+    private fun annotated(includeFinished: Boolean, videos: List<Video> = rawVideos): List<VideoItem> =
+        videos.mapNotNull { video ->
             if (video.videoId in blockedVideoIds || tooShort(video)) return@mapNotNull null
             if (io.pickwick.app.data.SmbPaths.isNetwork(video.url)) {
                 val catalogId = runCatching { io.pickwick.app.data.SmbPaths.parse(video.url).first }.getOrNull()
@@ -866,6 +893,7 @@ class MainViewModel(
                     watchLater = watchLater,
                     queued = queued
                 )
+                publishExplore()
                 return@launch
             }
             _state.value = _state.value.copy(

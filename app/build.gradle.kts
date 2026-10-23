@@ -31,8 +31,8 @@ android {
         applicationId = "io.pickwick.home"
         minSdk = 26 // adaptive icons; every realistic target device is far above this
         targetSdk = 34
-        versionCode = 34
-        versionName = "0.10.0-home.1"
+        versionCode = 35
+        versionName = "0.10.0-home.2"
 
         // Self-update manifest: JSON with versionCode/versionName/apkUrl.
         buildConfigField(

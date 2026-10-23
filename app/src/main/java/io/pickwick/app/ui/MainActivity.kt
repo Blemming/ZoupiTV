@@ -545,8 +545,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         val s = vm.state.value
                         val screen = s.screen
                         val intent = Intent(this, PlayerActivity::class.java)
-                        if (screen is Screen.ChannelVideos) intent.putExtra(PlayerActivity.EXTRA_SOURCE_URL, screen.source.url)
-                        if (screen is Screen.WatchedVideos) intent.putExtra(PlayerActivity.EXTRA_SOURCE_URL, screen.source.url)
+                        val playSource = item.source ?: when (screen) {
+                            is Screen.ChannelVideos -> screen.source
+                            is Screen.WatchedVideos -> screen.source
+                            else -> null
+                        }
+                        playSource?.let { intent.putExtra(PlayerActivity.EXTRA_SOURCE_URL, it.url) }
                         // Playlist sources auto-advance: hand the player the visible queue.
                         if (screen is Screen.ChannelVideos && screen.source.kind == SourceKind.PLAYLIST) {
                             intent.putStringArrayListExtra(
@@ -571,10 +575,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         // Screen-time drain rate: exact from the open source; for
                         // mixed rows (Surprise, Favorites, Keep watching) resolved by
                         // the video's channel name, defaulting to normal speed.
-                        val timePercent = when (screen) {
-                            is Screen.ChannelVideos -> screen.source.timeMultiplierPercent
-                            else -> queuePercents(listOf(item.video), s.channels, s.networkTimePercents).single()
-                        }
+                        val timePercent = playSource?.timeMultiplierPercent
+                            ?: queuePercents(listOf(item.video), s.channels, s.networkTimePercents).single()
                         intent.putExtra(PlayerActivity.EXTRA_TIME_PERCENT, timePercent)
                         startActivity(intent)
                     }

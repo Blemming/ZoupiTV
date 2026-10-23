@@ -146,12 +146,13 @@ fun PickwickScreen(
                     if (isTv) {
                         TvHomeRows(
                             channels = state.channels,
+                            explore = state.explore,
+                            onShuffle = vm::shuffleExplore,
                             newBadges = state.newBadges,
                             keepWatching = state.keepWatching,
                             onPlay = onPlay,
                             onDismissKeepWatching = vm::dismissKeepWatching,
                             onOpen = vm::openChannel,
-                            onSurprise = vm::surpriseMe,
                             onOpenWatchlist = vm::openWatchlist,
                             hasNetworkCatalogs = state.hasNetworkCatalogs,
                             onOpenNetworkCatalogs = { networkOpen = true },

@@ -1,6 +1,7 @@
 package io.pickwick.app.ui
 
 import io.pickwick.app.data.*
+import kotlin.random.Random
 
 sealed interface Screen {
     data object Home : Screen
@@ -24,8 +25,8 @@ sealed interface Screen {
     data class SearchResults(val query: String) : Screen
 }
 
-/** A video plus its local watch progress (0..1), null if never watched. */
-data class VideoItem(val video: Video, val progress: Float?)
+/** Optional source carries Explore's playlist-specific playback rules. */
+data class VideoItem(val video: Video, val progress: Float?, val source: Source? = null)
 
 data class UiState(
     val loading: Boolean = true,
@@ -48,6 +49,7 @@ data class UiState(
     val held: Int = 0,
     /** Partially-watched videos, most recent first (home-screen resume row). */
     val keepWatching: List<VideoItem> = emptyList(),
+    val explore: List<VideoItem> = emptyList(),
     /** Source ids with uploads the kid hasn't seen yet. */
     val newBadges: Set<String> = emptySet(),
     /** Video URLs the kid has hearted (drives the hold-menu row label). */
@@ -85,6 +87,39 @@ data class UiState(
      */
     val scrollTo: Int? = null
 )
+
+/** Keep selected videos steady; fill remaining slots evenly across shuffled sources. */
+internal fun exploreMix(
+    groups: List<List<VideoItem>>,
+    previous: List<VideoItem> = emptyList(),
+    random: Random = Random.Default,
+    limit: Int = 24
+): List<VideoItem> {
+    fun key(item: VideoItem) = item.video.videoId ?: item.video.url
+    val available = groups.flatten().associateBy(::key)
+    val selected = mutableSetOf<String>()
+    val result = previous.mapNotNull { available[key(it)] }
+        .filter { selected.add(key(it)) }.take(limit).toMutableList()
+    val pools = groups.shuffled(random).map { group ->
+        group.filter { (it.progress ?: 0f) < 0.98f }.shuffled(random).iterator()
+    }
+    while (result.size < limit) {
+        var added = false
+        for (pool in pools) {
+            while (pool.hasNext()) {
+                val item = pool.next()
+                if (selected.add(key(item))) {
+                    result += item
+                    added = true
+                    break
+                }
+            }
+            if (result.size == limit) break
+        }
+        if (!added) break
+    }
+    return result
+}
 
 /**
  * Unwatched first, finished last — the split behind the channel grid.

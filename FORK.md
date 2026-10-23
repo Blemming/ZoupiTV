@@ -17,6 +17,10 @@ Upstream GPL-3.0 license and attribution are retained.
   The fork's listener starts at port 8766, leaving the official app's usual
   8765 available; both stay within the official phone's discovery range.
   The pairing name ends in `Pickwick Home` so the phone can distinguish them.
+- Version `0.10.0-home.2` adds a TV Explore grid: up to 24 cached videos from
+  allowed channels and playlists, mixed across sources with deduplication and
+  a Shuffle action. Its order stays stable during browsing and playback return.
+  Existing shortcuts live in Library. Phone layout and pairing are unchanged.
 
 ## Build and update
 
