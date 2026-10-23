@@ -54,8 +54,10 @@ Videos/                      <- share
   `.jpeg` or `.png`, any case). Tiles are square and center-cropped, so square or
   near-square art shows best; tall posters lose their top and bottom.
 - An episode uses `<same name>.jpg` or Kodi's `<same name>-thumb.jpg` beside it.
-  Without one, a frame is read from inside the video, which is the slowest part of
-  opening a new folder over the network. Duration is still read from the video.
+  Without one it shows the nearest poster: its folder's, then each parent's up to the
+  catalog. Frames are never grabbed from network videos: on a 2 GB TV the hardware
+  decoder ran through hundreds of frames to reach a seek point and exhausted the
+  TV's memory. Duration is still read from the video's header, once per file.
 - Subfolder art is looked up when their parent is opened and rechecked only when a
   folder's contents change (a file added, removed or renamed). Overwriting an image
   in place under the same name is picked up by the Refresh button.
@@ -90,14 +92,11 @@ devices. Updating every playback device is necessary for enforcement.
 - Folder listings and thumbnails are stored locally in app storage. Recent listings
   reopen without network access for 15 minutes; older listings display immediately
   while refreshing. The Refresh button checks the drive immediately. Metadata and
-  thumbnails are read incrementally, including when reopening an unfinished cached
-  listing; no full download is required. Reading video details shows the number of
-  files processed. Completed results are retained when leaving the folder.
-- Duration and a small JPEG thumbnail are extracted from each video. Thumbnail
-  selection starts a quarter of the way in to avoid common intros, with later
-  attempts for near-black frames. It does not guarantee unique artwork for every
-  episode. Extraction pauses while the browser is in the background, including
-  during playback, and resumes on return.
+  artwork are read incrementally, including when reopening an unfinished cached
+  listing; no full download is required. Reading details shows the number of
+  folders and files processed. Completed results are retained when leaving the folder.
+- Duration is read from each video's header. Reading pauses while the browser is
+  in the background, including during playback, and resumes on return.
 - Catalogs and folders use channel-style cards, with cover art from their poster
   image (see Folder layout and artwork) or cached videos in previously visited
   folders. Episodes share the online video-card layout.

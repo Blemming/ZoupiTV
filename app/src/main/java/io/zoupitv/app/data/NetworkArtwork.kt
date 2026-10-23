@@ -1,11 +1,10 @@
 package io.zoupitv.app.data
 
-/**
- * Artwork a media folder can carry in the Kodi/Jellyfin layout, so tiles need
- * not wait on frame extraction, which seeks deep into each video over the network.
- */
+/** Artwork a media folder can carry in the Kodi/Jellyfin layout; network videos are never frame-grabbed. */
 internal object NetworkArtwork {
     const val SUFFIX = "-art-v1.jpg"
+    // Frames grabbed by builds before frame grabbing was removed; still shown, never made.
+    const val LEGACY_FRAME_SUFFIX = "-scene-v2.jpg"
     // Bounds the single read buffer: the image is fetched whole before decoding.
     const val MAX_BYTES = 15L * 1024 * 1024
     // Tiles are ~150dp; this keeps a 1080p TV sharp without caching full posters.

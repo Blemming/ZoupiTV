@@ -152,6 +152,9 @@ internal fun NetworkLibraryScreen(
             else files.filter { it.directory }.associate { it.path to library.cover(catalog, it.path) }
         }
     }
+    val folderPoster by produceState<String?>(null, catalog, path, artVersion) {
+        value = catalog?.let { c -> withContext(Dispatchers.IO) { library.inheritedArt(c, path) } }
+    }
     fun back() {
         if (catalogId == initialCatalogId && path == initialPath) onBack()
         else if (catalogId == null) onBack()
@@ -175,7 +178,7 @@ internal fun NetworkLibraryScreen(
             }
             loading = false
             // Listing freshness does not mean thumbnail extraction finished before leaving.
-            val pending = files.filter { !it.directory && (it.duration == 0L || it.thumbnail == null) }
+            val pending = files.filter { it.needsDetails() }
             // Subfolder posters first: they are one small read each and the
             // folder tiles are what a child picks from.
             val folders = withContext(Dispatchers.IO) {
@@ -297,7 +300,7 @@ internal fun NetworkLibraryScreen(
                                 onClick = { path = f.path })
                         } else {
                             val watched = progress[c.url(f.path)]
-                            val video = VideoItem(Video(c.url(f.path), f.name.substringBeforeLast('.'), c.name, f.thumbnail, f.duration),
+                            val video = VideoItem(Video(c.url(f.path), f.name.substringBeforeLast('.'), c.name, f.thumbnail ?: folderPoster, f.duration),
                                 watched?.fraction)
                             VideoTile(video, firstContentFocus.takeIf { isTv && f.path == focusKey }, onPlay = {
                                 if (profileSuffix != null) {
