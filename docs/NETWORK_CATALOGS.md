@@ -33,6 +33,36 @@ Every device connects directly to the share. Install this build on both the pare
 phone and child devices before syncing network catalogs. The phone need not stay
 awake for playback. Internet access is not required for SMB playback or time limits.
 
+## Folder layout and artwork
+
+Any nesting works, but this layout displays fastest:
+
+```
+Videos/                      <- share
+  Kids/
+    Pokemon/                 <- catalog folder
+      poster.jpg             <- catalog tile
+      Season 01/
+        poster.jpg           <- season tile
+        Pokemon S01E01.mp4
+        Pokemon S01E01.jpg   <- episode thumbnail (or Pokemon S01E01-thumb.jpg)
+      Season 02/
+        ...
+```
+
+- A folder's tile uses `poster`, then `folder`, then `cover` inside it (`.jpg`,
+  `.jpeg` or `.png`, any case). Tiles are square and center-cropped, so square or
+  near-square art shows best; tall posters lose their top and bottom.
+- An episode uses `<same name>.jpg` or Kodi's `<same name>-thumb.jpg` beside it.
+  Without one, a frame is read from inside the video, which is the slowest part of
+  opening a new folder over the network. Duration is still read from the video.
+- Subfolder art is looked up when their parent is opened and rechecked only when a
+  folder's contents change (a file added, removed or renamed). Overwriting an image
+  in place under the same name is picked up by the Refresh button.
+- Folders without art fall back to a thumbnail from a previously opened subfolder.
+- Images are downsampled to about 600 px and cached locally; files over 15 MB are
+  ignored. Keep one show per folder and avoid thousands of files in one folder.
+
 ## Playback and availability
 
 For step-by-step group setup and examples, see [Content groups](CONTENT_GROUPS.md).
@@ -68,8 +98,9 @@ devices. Updating every playback device is necessary for enforcement.
   attempts for near-black frames. It does not guarantee unique artwork for every
   episode. Extraction pauses while the browser is in the background, including
   during playback, and resumes on return.
-- Catalogs and folders use channel-style cards, with cover art from cached videos
-  in previously visited folders. Episodes share the online video-card layout.
+- Catalogs and folders use channel-style cards, with cover art from their poster
+  image (see Folder layout and artwork) or cached videos in previously visited
+  folders. Episodes share the online video-card layout.
 - A disconnected drive retains cached listings and history. Retry reopens the
   current episode, preserving the saved playback position.
 - Minimum-length rules hide videos until a sufficient duration is known.

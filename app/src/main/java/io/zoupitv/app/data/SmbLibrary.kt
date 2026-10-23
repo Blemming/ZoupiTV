@@ -44,7 +44,9 @@ class SmbConnection(val catalog: SmbCatalog) : Closeable {
 }
 
 data class NetworkFile(val name: String, val path: String, val directory: Boolean,
-    val size: Long = 0, val modified: Long = 0, val duration: Long = 0, val thumbnail: String? = null)
+    val size: Long = 0, val modified: Long = 0, val duration: Long = 0, val thumbnail: String? = null,
+    /** Share-relative sidecar image for a video; see [NetworkArtwork.episodeArt]. */
+    val artwork: String? = null, val artworkModified: Long = 0)
 
 class SmbLibrary(private val context: Context) {
     private val cache by lazy { File(context.filesDir, "network_library").apply { mkdirs() } }
@@ -56,13 +58,17 @@ class SmbLibrary(private val context: Context) {
         return file.exists() && System.currentTimeMillis() - file.lastModified() in 0 until 15 * 60 * 1000L
     }
 
-    /** Only reads previously visited folders; never crawls the share for cover art. */
+    /**
+     * Only reads local state: folder art already fetched, then thumbnails in
+     * previously visited folders. Never crawls the share for cover art.
+     */
     fun cover(c: SmbCatalog, path: String): String? {
         val pending = java.util.ArrayDeque<String>().apply { add(path) }
         val visited = mutableSetOf<String>()
         while (pending.isNotEmpty() && visited.size < 32) {
             val next = pending.removeFirst()
             if (!visited.add(next)) continue
+            folderArt(c, next)?.let { return it }
             val entries = cached(c, next)
             entries.firstNotNullOfOrNull { it.thumbnail }?.let { return it }
             entries.filter { it.directory }.forEach { pending.add(it.path) }
@@ -77,7 +83,9 @@ class SmbLibrary(private val context: Context) {
         (0 until a.length()).map { i -> a.getJSONObject(i).let { o ->
             NetworkFile(o.getString("name"), o.getString("path"), o.getBoolean("directory"),
                 o.optLong("size"), o.optLong("modified"), o.optLong("duration"),
-                o.optString("thumbnail").takeIf { it.endsWith(NetworkThumbnailPolicy.SUFFIX) }?.let { uri ->
+                o.optString("thumbnail").takeIf {
+                    it.endsWith(NetworkThumbnailPolicy.SUFFIX) || it.endsWith(NetworkArtwork.SUFFIX)
+                }?.let { uri ->
                     runCatching {
                     val old = File(java.net.URI(uri))
                     val local = File(cache, old.name)
@@ -86,7 +94,7 @@ class SmbLibrary(private val context: Context) {
                         local.toURI().toString()
                     }
                     }.getOrNull()
-                })
+                }, o.optString("artwork").ifEmpty { null }, o.optLong("artworkModified"))
         } }
     }.getOrDefault(emptyList()).let(::preferMp4Companions)
 
@@ -99,7 +107,7 @@ class SmbLibrary(private val context: Context) {
                 setOf(SMB2CreateOptions.FILE_DIRECTORY_FILE, SMB2CreateOptions.FILE_OPEN_REPARSE_POINT)).use { directory ->
             val entries = directory.asSequence().take(10001).toList()
             if (entries.size > 10000) throw IOException("This folder has too many entries. Select a smaller folder.")
-            entries.asSequence()
+            val all = entries.asSequence()
                 .filter { it.fileName != "." && it.fileName != ".." }
                 .filter { it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value == 0L }
                 .map { f ->
@@ -107,8 +115,18 @@ class SmbLibrary(private val context: Context) {
                     val p = SmbPaths.join(path, f.fileName)
                     val previous = old[p]?.takeIf { it.size == f.endOfFile && it.modified == f.lastWriteTime.toEpochMillis() }
                     NetworkFile(f.fileName, p, dir, f.endOfFile, f.lastWriteTime.toEpochMillis(),
-                        previous?.duration ?: 0, previous?.thumbnail)
-                }.filter { it.directory || isVideo(it.name) }.toList()
+                        previous?.duration ?: 0, previous?.thumbnail, previous?.artwork, previous?.artworkModified ?: 0)
+                }.toList()
+            val images = all.filter { !it.directory && NetworkArtwork.isImage(it.name) }.associateBy { it.name }
+            applyFolderArt(c, path, NetworkArtwork.folderArt(images.keys)?.let(images::get),
+                readArt(c, path)?.optLong("dirModified") ?: 0, smb)
+            all.filter { it.directory || isVideo(it.name) }.map { f ->
+                if (f.directory) return@map f
+                val art = NetworkArtwork.episodeArt(f.name, images.keys)?.let(images::get)
+                // A new, changed or removed sidecar invalidates whichever thumbnail was cached.
+                val same = f.artwork == art?.path && f.artworkModified == (art?.modified ?: 0)
+                f.copy(artwork = art?.path, artworkModified = art?.modified ?: 0, thumbnail = f.thumbnail.takeIf { same })
+            }
             }
         }
         if (result.size > 10000) throw IOException("This folder has too many entries. Select a smaller folder.")
@@ -127,6 +145,12 @@ class SmbLibrary(private val context: Context) {
 
     fun metadata(c: SmbCatalog, f: NetworkFile, smb: SmbConnection): NetworkFile {
         if (f.directory || (f.duration > 0 && f.thumbnail != null)) return f
+        val sidecar = if (f.thumbnail != null) null else f.artwork?.let { rel ->
+            val dest = File(cache, key(c, "art|$rel|${f.artworkModified}") + NetworkArtwork.SUFFIX)
+            dest.takeIf { it.exists() || runCatching { fetchImage(smb, rel, dest) }.getOrDefault(false) }?.toURI()?.toString()
+        }
+        val known = if (sidecar != null) f.copy(thumbnail = sidecar) else f
+        if (known.duration > 0 && known.thumbnail != null) return known
         return smb.open(f.path).use { file ->
             val retriever = MediaMetadataRetriever()
             try {
@@ -154,7 +178,7 @@ class SmbLibrary(private val context: Context) {
                 val thumbnail = File(cache, key(c, "${f.path}|${f.size}|${f.modified}") + NetworkThumbnailPolicy.SUFFIX)
                 // Skip recurring intros; retry only when a candidate is unusable.
                 var frame: android.graphics.Bitmap? = null
-                for (time in NetworkThumbnailPolicy.timesUs(duration)) {
+                if (known.thumbnail == null) for (time in NetworkThumbnailPolicy.timesUs(duration)) {
                     val candidate = runCatching {
                         if (android.os.Build.VERSION.SDK_INT >= 27)
                             retriever.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
@@ -172,7 +196,7 @@ class SmbLibrary(private val context: Context) {
                     finally { bitmap.recycle() }
                 }
                 f.copy(duration = duration.takeIf { it > 0 } ?: f.duration,
-                    thumbnail = thumbnail.takeIf { it.exists() }?.toURI()?.toString() ?: f.thumbnail)
+                    thumbnail = known.thumbnail ?: thumbnail.takeIf { it.exists() }?.toURI()?.toString())
             } finally { retriever.release() }
         }
     }
@@ -181,13 +205,99 @@ class SmbLibrary(private val context: Context) {
         val a = JSONArray()
         files.forEach { f -> a.put(JSONObject().put("name", f.name).put("path", f.path)
             .put("directory", f.directory).put("size", f.size).put("modified", f.modified)
-            .put("duration", f.duration).put("thumbnail", f.thumbnail.orEmpty())) }
+            .put("duration", f.duration).put("thumbnail", f.thumbnail.orEmpty())
+            .put("artwork", f.artwork.orEmpty()).put("artworkModified", f.artworkModified)) }
         val atomic = android.util.AtomicFile(snapshot(c, path))
         synchronized(CACHE_LOCK) {
             val stream = atomic.startWrite()
             try { stream.write(a.toString().toByteArray()); atomic.finishWrite(stream) }
             catch (e: Exception) { atomic.failWrite(stream); throw e }
         }
+    }
+
+    // Folder art lives in its own record rather than the listing snapshot: a
+    // folder's poster is found from inside it, but drawn on its parent's page.
+    private fun artRecord(c: SmbCatalog, path: String) = File(cache, key(c, "art|$path") + ".art.json")
+    private fun readArt(c: SmbCatalog, path: String): JSONObject? =
+        runCatching { JSONObject(artRecord(c, path).readText()) }.getOrNull()
+
+    /** The fetched poster/folder/cover image for [path], if it has one. */
+    fun folderArt(c: SmbCatalog, path: String): String? = readArt(c, path)?.optString("uri")
+        ?.takeIf { it.endsWith(NetworkArtwork.SUFFIX) && runCatching { File(java.net.URI(it)).exists() }.getOrDefault(false) }
+
+    /**
+     * True when [dir]'s art has never been looked for, or the folder changed
+     * since. A directory's write time moves when entries are added, removed or
+     * renamed in it, so an unchanged folder costs no network round trip.
+     */
+    fun artStale(c: SmbCatalog, dir: NetworkFile) = readArt(c, dir.path)?.optLong("dirModified") != dir.modified
+
+    /** Looks inside a subfolder for its art without listing it as a page. Returns true when its cover changed. */
+    fun probeFolderArt(c: SmbCatalog, dir: NetworkFile, smb: SmbConnection): Boolean {
+        val images = smb.share.openDirectory(SmbPaths.join(c.root, dir.path).replace('/', '\\'),
+            setOf(AccessMask.GENERIC_READ), setOf(FileAttributes.FILE_ATTRIBUTE_DIRECTORY),
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN,
+            setOf(SMB2CreateOptions.FILE_DIRECTORY_FILE, SMB2CreateOptions.FILE_OPEN_REPARSE_POINT)).use { directory ->
+            directory.asSequence().take(10001)
+                .filter { it.fileAttributes and (FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value or FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value) == 0L }
+                .filter { NetworkArtwork.isImage(it.fileName) }
+                .associate { it.fileName to NetworkFile(it.fileName, SmbPaths.join(dir.path, it.fileName), false,
+                    it.endOfFile, it.lastWriteTime.toEpochMillis()) }
+        }
+        return applyFolderArt(c, dir.path, NetworkArtwork.folderArt(images.keys)?.let(images::get), dir.modified, smb)
+    }
+
+    private fun applyFolderArt(c: SmbCatalog, path: String, image: NetworkFile?, dirModified: Long, smb: SmbConnection): Boolean {
+        val record = readArt(c, path)
+        val oldUri = folderArt(c, path)
+        val unchanged = record != null && record.optString("source") == image?.path.orEmpty() &&
+            record.optLong("size") == (image?.size ?: 0) && record.optLong("modified") == (image?.modified ?: 0) &&
+            (image == null || oldUri != null)
+        if (unchanged && record?.optLong("dirModified") == dirModified) return false
+        var uri = oldUri
+        if (!unchanged) {
+            uri = image?.let {
+                val dest = File(cache, key(c, "art|${it.path}|${it.modified}") + NetworkArtwork.SUFFIX)
+                if (fetchImage(smb, it.path, dest)) dest.toURI().toString() else null
+            }
+            if (oldUri != null && oldUri != uri) runCatching { File(java.net.URI(oldUri)).delete() }
+        }
+        val json = JSONObject().put("source", image?.path.orEmpty()).put("size", image?.size ?: 0)
+            .put("modified", image?.modified ?: 0).put("dirModified", dirModified).put("uri", uri.orEmpty())
+        val atomic = android.util.AtomicFile(artRecord(c, path))
+        synchronized(CACHE_LOCK) {
+            val stream = atomic.startWrite()
+            try { stream.write(json.toString().toByteArray()); atomic.finishWrite(stream) }
+            catch (e: Exception) { atomic.failWrite(stream); throw e }
+        }
+        return uri != oldUri
+    }
+
+    /** Downsamples [relative] into a JPEG at [dest]; false for oversized or undecodable files. */
+    private fun fetchImage(smb: SmbConnection, relative: String, dest: File): Boolean {
+        val bytes = smb.open(relative).use { file ->
+            val size = file.fileInformation.standardInformation.endOfFile
+            if (size <= 0 || size > NetworkArtwork.MAX_BYTES) return false
+            val buffer = ByteArray(size.toInt())
+            var read = 0
+            while (read < buffer.size) {
+                val n = file.read(buffer, read.toLong(), read, buffer.size - read)
+                if (n <= 0) break
+                read += n
+            }
+            buffer.copyOf(read)
+        }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+        val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+            android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = NetworkArtwork.sampleSize(bounds.outWidth, bounds.outHeight)
+            }) ?: return false
+        val partial = File(dest.path + ".part")
+        try { partial.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) } }
+        finally { bitmap.recycle() }
+        return partial.renameTo(dest)
     }
 
     companion object {

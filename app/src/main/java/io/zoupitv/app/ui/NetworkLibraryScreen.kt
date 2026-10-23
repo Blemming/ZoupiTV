@@ -121,6 +121,7 @@ internal fun NetworkLibraryScreen(
     var readingDetails by remember { mutableStateOf(false) }
     var detailsCompleted by remember { mutableIntStateOf(0) }
     var detailsTotal by remember { mutableIntStateOf(0) }
+    var artVersion by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     val library = remember { SmbLibrary(context) }
     val browseLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -145,7 +146,7 @@ internal fun NetworkLibraryScreen(
     }
     val catalogs = config?.let { w -> w.networkCatalogs.filter { w.networkCatalogFor(it.id, profileId) != null } }.orEmpty()
     val catalog = catalogs.firstOrNull { it.id == catalogId }
-    val covers by produceState<Map<String, String?>>(emptyMap(), catalogs, catalogId, path, files) {
+    val covers by produceState<Map<String, String?>>(emptyMap(), catalogs, catalogId, path, files, artVersion) {
         value = withContext(Dispatchers.IO) {
             if (catalog == null) catalogs.associate { it.id to library.cover(it, "") }
             else files.filter { it.directory }.associate { it.path to library.cover(catalog, it.path) }
@@ -165,19 +166,37 @@ internal fun NetworkLibraryScreen(
         loading = true
         try {
             files = withContext(Dispatchers.IO) { library.cached(c, path) }
-            val shouldFetch = forceRefresh || withContext(Dispatchers.IO) { !library.isFresh(c, path) }
+            val force = forceRefresh
+            val shouldFetch = force || withContext(Dispatchers.IO) { !library.isFresh(c, path) }
             forceRefresh = false
-            if (shouldFetch) files = withContext(Dispatchers.IO) { library.list(c, path) }
+            if (shouldFetch) {
+                files = withContext(Dispatchers.IO) { library.list(c, path) }
+                artVersion++ // list() reconciles this folder's own poster
+            }
             loading = false
             // Listing freshness does not mean thumbnail extraction finished before leaving.
             val pending = files.filter { !it.directory && (it.duration == 0L || it.thumbnail == null) }
+            // Subfolder posters first: they are one small read each and the
+            // folder tiles are what a child picks from.
+            val folders = withContext(Dispatchers.IO) {
+                files.filter { it.directory && (force || library.artStale(c, it)) }
+            }
             detailsCompleted = 0
-            detailsTotal = pending.size
-            readingDetails = pending.isNotEmpty()
+            detailsTotal = folders.size + pending.size
+            readingDetails = detailsTotal > 0
             var snapshot = files.toList()
             val folderPath = path
-            if (pending.isNotEmpty()) try { withContext(Dispatchers.IO) {
+            if (detailsTotal > 0) try { withContext(Dispatchers.IO) {
                 SmbConnection(c).use { smb ->
+                    for (d in folders) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        val changed = try { library.probeFolderArt(c, d, smb) }
+                            catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; false }
+                        withContext(Dispatchers.Main) {
+                            if (changed) artVersion++
+                            detailsCompleted++
+                        }
+                    }
                     for (f in pending) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         val enriched = try { library.metadata(c, f, smb) }
@@ -233,7 +252,7 @@ internal fun NetworkLibraryScreen(
                     modifier = Modifier.tvFocusHighlight()) { Icon(Icons.Default.Refresh, "Refresh") }
             }
             if (loading || config == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (readingDetails) Text("Reading video details: $detailsCompleted of $detailsTotal", style = MaterialTheme.typography.bodySmall)
+            if (readingDetails) Text("Reading folder and video details: $detailsCompleted of $detailsTotal", style = MaterialTheme.typography.bodySmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
             if (catalogId != null && catalog == null && config != null) Text("This network share is no longer available.")
             key(catalogId, path) {
