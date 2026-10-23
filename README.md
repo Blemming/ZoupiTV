@@ -1,35 +1,32 @@
-
-  <p align="center">
-  <picture><img src="site/logo.svg" alt="" width="50"></picture>
-    <h1 align="center">Pickwick</h1>
-  </p>
 <p align="center">
-  <a href="https://pickwick.tv/donate.html">
-    <img src="https://img.shields.io/badge/%E2%9D%A4%EF%B8%8F%20Donate-keep%20Pickwick%20maintained-00897B?style=for-the-badge&labelColor=00695C" alt="Donate — keep Pickwick maintained">
-  </a><br>
-  <sub>Free forever &amp; open source — donations fund the upkeep that keeps playback working.</sub>
+  <img src="docs/logo.svg" alt="" width="64">
+  <h1 align="center">ZoupiTV</h1>
 </p>
 
 A kid-safe, whitelist-only video player for Android phones, tablets and Google TV —
 **parents choose the YouTube channels, playlists, podcasts and home-network video folders kids can access.**
 No ads, no Shorts, no comments, no recommendations, no rabbit holes, no accounts, no cloud.
 
+ZoupiTV is a personal family fork of [Pickwick](https://github.com/itcon-pty-au/pickwick)
+by itcon-pty-au, and keeps its GPL-3.0 license. It installs as its own app
+(`io.zoupitv.app`), so it runs side by side with an official Pickwick install.
+The fork adds a TV home screen with network-series tiles and a shuffled Explore
+grid, Android 10 compatibility fixes, and its own branding. See
+[FORK.md](FORK.md) for every change from upstream.
+
 Open source (GPL-3.0), sideloaded — not distributed via app stores.
 
-> **Pickwick is in beta.** It's in daily use and the core — curating channels,
-> pairing, playback, screen time — is solid. But it's developed by a single person
-> on a handful of devices, so some of the newer features haven't yet been
-> confirmed on every phone, tablet and TV combination. Expect the occasional
-> rough edge, and please [open an issue](https://github.com/itcon-pty-au/pickwick/issues)
-> when you hit one. Note too that curation lives only on the device: an uninstall
-> wipes it, and there is no cloud backup to restore from.
+> **Curation lives only on the device.** An uninstall wipes it, and there is
+> no cloud backup to restore from. ZoupiTV and Pickwick keep separate data:
+> installing ZoupiTV starts fresh. Bring channels over by exporting a whitelist
+> from Pickwick and importing it into ZoupiTV.
 
 ## Why
 
 YouTube Kids' filters are algorithmic and leaky; commercial whitelist apps are paid,
-closed source, and still show ads. Pickwick flips the model: an explicit allow-list,
-curated from a parent's phone, enforced on the kid's device with the streams are played
-with no ads.
+closed source, and still show ads. ZoupiTV (like Pickwick before it) flips the
+model: an explicit allow-list, curated from a parent's phone, enforced on the kid's
+device, with streams played without ads.
 
 ## What the kid sees
 
@@ -39,6 +36,9 @@ with no ads.
   time. A profile can carry a **secret lock code** — four presses on the
   remote's D-pad/OK buttons, entered blind with only dots on screen — so a
   younger sibling can't borrow an older kid's channels or clock.
+- On TV, the home screen opens on **network series** tiles, then an **Explore**
+  grid — up to 24 videos mixed across the allowed channels and playlists, with
+  a **Shuffle** button at the top and the end — and the channel row at the bottom
 - A grid of **parent-approved channels and playlists**, ordered by their own favourites
 - **Network shares** appears when a parent adds a collection: browse shows,
   season folders and episodes from a router USB drive, computer or NAS.
@@ -120,7 +120,7 @@ catching up later with any device that was asleep.
   catalog to everyone or selected children, with its own time multiplier.
   [Network setup and compatibility](docs/NETWORK_CATALOGS.md).
 - **Content Sources > Podcasts** — paste a podcast's RSS feed address and tap
-  **Check feed**; Pickwick fills in the show's name and episode count. Assign each
+  **Check feed**; ZoupiTV fills in the show's name and episode count. Assign each
   podcast to everyone or selected children. Podcasts sit outside screen time
   entirely — no budget, breaks, bedtime or content groups — so hide a podcast from
   a child to keep it away from them. [Podcast setup and rules](docs/PODCASTS.md).
@@ -187,14 +187,18 @@ catching up later with any device that was asleep.
   day, channels added or removed during the week, screening decisions still
   waiting on you, and an optional AI-written note.
 - **Admin phones** — approve/deny new phones that ask to pair; revoke old ones.
-- **App updates** — parent-triggered self-update from GitHub releases.
+- **App updates** — the self-update feed is off in this fork; new builds are
+  installed locally (see *Updating* below).
 
 ## Pairing (one minute, once)
 
-1. Install the APK on the TV and on the parent's phone.
+1. Install the ZoupiTV APK on the TV **and** on the parent's phone. The same APK
+   serves both: a TV becomes the kid device, a phone becomes the parent's.
 2. TV: settings → a QR code appears. (A kid's phone or tablet pairs the same
    way — every kid device shows a pairing QR in its settings.)
-3. Phone: scan it with the camera → Pickwick opens → confirm.
+3. Phone: scan it with the camera → ZoupiTV opens → confirm. (The QR uses a
+   `zoupitv://` link, so the official Pickwick phone app can't pair with a
+   ZoupiTV TV, and vice versa.)
 4. The **first** phone becomes the admin automatically, but only while the TV is
    actually showing that QR — so nothing else on the network can quietly claim
    the slot. Any later phone needs approval on an existing admin phone (the QR
@@ -244,7 +248,9 @@ Save a connection once and add separate catalogs for each collection. Folder-onl
 views use the homepage channel-card size; episode views use larger video cards and
 focus the first video on TV. Embedded audio and subtitle tracks are selectable.
 Thumbnail generation resumes after leaving a folder, skips near-black frames and
-pauses during playback. SMB read-ahead reduces small network requests.
+pauses during playback. SMB read-ahead reduces small network requests. When a
+folder holds both an `.avi` and an `.mp4` with the same name, ZoupiTV plays the
+MP4 copy, which plays more reliably on TV hardware.
 
 ## Podcasts
 
@@ -273,15 +279,16 @@ shown with the player controls, not permanently over the video.
 
 ## Installing
 
-**New to sideloading? Follow the [step-by-step setup guide](docs/SETUP.md)** —
-it walks through the Google TV and phone installs button-by-button, no
-technical background assumed.
+ZoupiTV isn't published as a download. Build the APK yourself (see *Building*
+below), then:
 
-The short version: grab the APK from
-[Releases](https://github.com/itcon-pty-au/pickwick/releases)
-(or build it yourself, below). Phone/tablet — open the APK and install;
-Google TV — install via the Downloader app (code **1037466**). After that, updates
-come from inside the app (parent settings → Check for updates).
+- **Phone/tablet** — copy `zoupitv.apk` over, open it and allow the install.
+- **Google TV** — `adb install -r zoupitv.apk` over wireless debugging, or put the
+  APK somewhere a file manager or Downloader can reach.
+
+Upstream's [step-by-step setup guide](docs/SETUP.md) still covers enabling
+sideloading on Google TV and phones. Its download links and Downloader code
+fetch the official Pickwick APK, not ZoupiTV.
 
 ## Privacy & good-citizen notes
 
@@ -304,39 +311,24 @@ come from inside the app (parent settings → Check for updates).
 - Occasionally YouTube changes internals and extraction breaks until the
   NewPipeExtractor dependency is updated — expect rare short outages.
 
-## Contributing
+## Credits and upstream
 
-The most valuable contributions aren't code: early breakage reports, bug reports
-from TV models we've never seen, translations — and **channel suggestions**.
-The in-app "Suggested channels" directory (also browsable at
-[pickwick.tv/directory.html](https://pickwick.tv/directory.html)) is the
-maintained place to add a channel your kid loves; sharing yours there is the
-easiest way to help other families. The themed lists in
-[`whitelists/`](whitelists/) still work too, importable as a `.txt` file.
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+ZoupiTV is a private fork for one family. Almost all of the work here is
+[Pickwick's](https://github.com/itcon-pty-au/pickwick). Pickwick also runs the
+**suggested channels directory** that ZoupiTV still shows in settings (browsable at
+[pickwick.tv/directory.html](https://pickwick.tv/directory.html)). The themed lists in
+[`whitelists/`](whitelists/) import as `.txt` files. Bug reports about the shared
+core, and channel suggestions, belong upstream. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Support Pickwick ❤️
-
-Pickwick is free and open source, but it isn't maintenance-free: YouTube changes
-its internals every few weeks, and when that happens playback breaks for every
-family using the app until someone updates the extractor, re-tests, and ships a
-release. That work is ongoing for as long as the app exists.
-
-If Pickwick is part of your family's routine, a small **monthly donation** is
-the most useful way to help — it's the recurring nature of the maintenance that
-makes recurring support matter. One-off donations are appreciated too.
-
-**[❤️ Donate](https://pickwick.tv/donate.html)** — monthly or
-one-time, via Stripe; card, Apple Pay or Google Pay; no account needed.
-
-Donations fund maintenance of a hobby project; they aren't a purchase, aren't
-tax-deductible, and don't come with support guarantees.
+If ZoupiTV is useful to you, please
+**[support Pickwick ❤️](https://pickwick.tv/donate.html)**. Keeping YouTube
+playback working takes ongoing maintenance, and that work happens upstream.
 
 ---
 
 # For developers
 
-*Everything below is about building, releasing and maintaining Pickwick —
+*Everything below is about building, updating and maintaining ZoupiTV —
 parents can stop reading here.*
 
 ## Building
@@ -347,12 +339,13 @@ Open in Android Studio, or:
 gradlew assembleRelease
 ```
 
-The APK lands at `app/build/outputs/apk/release/pickwick.apk` — sideload as
-above. Release builds require a signing key: point `PICKWICK_KEYSTORE` (plus
-`PICKWICK_KEYSTORE_PASSWORD`, `PICKWICK_KEY_ALIAS`, `PICKWICK_KEY_PASSWORD`) in
-`local.properties` or the environment at your own keystore. Your build will
-carry your signature, so it won't upgrade over an official install (and vice
-versa) — Android requires an uninstall across a signature change.
+The APK lands at `app/build/outputs/apk/release/zoupitv.apk` — sideload as
+above. Release builds require a signing key: point `ZOUPITV_KEYSTORE` (plus
+`ZOUPITV_KEYSTORE_PASSWORD`, `ZOUPITV_KEY_ALIAS`, `ZOUPITV_KEY_PASSWORD`) in
+`local.properties` or the environment at your keystore. Keep that key: every
+later build must be signed with it to install over the previous one, and
+Android only allows a signature change through an uninstall, which wipes the
+family's curation.
 
 **Always install the release build on real devices.** A debug build is
 *debuggable*, which enables `-Xcheck:jni` and skips ahead-of-time compilation,
@@ -373,32 +366,25 @@ is a device-local setting that does **not** survive a reinstall, so re-run it
 after each install:
 
 ```
-adb shell cmd package compile -m speed -f io.pickwick.app
+adb shell cmd package compile -m speed -f io.zoupitv.app
 ```
 
 minSdk 26 · Kotlin + Jetpack Compose · Media3/ExoPlayer · NewPipeExtractor · GPL-3.0
 · profile avatars from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji)
 (MIT — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
 
-## Releasing updates (self-update)
+## Updating
 
-The app checks `version.json` in this repo (parent settings → Check for updates):
+The in-app update feed is off in this fork (`UPDATE_MANIFEST_URL` is empty), so
+updates are installed by hand:
 
-1. Bump `versionCode`/`versionName` in `app/build.gradle.kts`, then
-   `gradlew assembleRelease`. A device only offers an update when the manifest's
-   `versionCode` is **higher** than the installed one, so forgetting the bump
-   silently ships nothing.
-2. Create a GitHub Release (tag `vX.Y.Z`) with the APK attached.
-3. Point `version.json` at it:
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. `gradlew assembleRelease`, signed with the same key as the installed build.
+3. `adb install -r app/build/outputs/apk/release/zoupitv.apk` on each device.
+   `-r` keeps the app's data, so pairing and curation survive.
 
-```json
-{ "versionCode": 2, "versionName": "0.2.0",
-  "apkUrl": "https://github.com/<you>/pickwick/releases/download/v0.2.0/pickwick.apk" }
-```
-
-Updates must be signed with the same key as the installed build. Ship the
-*release* APK — self-updating a family's TV onto a debug build would hand them
-the 10-second cold start described above.
+Always install the *release* APK. A debug build brings back the 10-second cold
+start described above.
 
 ## When YouTube extraction breaks
 
@@ -408,9 +394,11 @@ NewPipeExtractor hasn't caught up with yet.
 
 A scheduled CI canary ([extractor-smoke](.github/workflows/extractor-smoke.yml))
 runs the smoke tests against live YouTube twice a day and automatically opens an
-`extractor-breakage` issue when they fail (and closes it on recovery) — check
-[open issues](https://github.com/itcon-pty-au/pickwick/issues) before diagnosing
-locally.
+`extractor-breakage` issue when they fail (and closes it on recovery). Upstream
+runs the same canary, so also check
+[Pickwick's open issues](https://github.com/itcon-pty-au/pickwick/issues) before
+diagnosing locally — the fix often lands there first and can be merged from
+`upstream/main`.
 
 1. Check [NewPipeExtractor issues](https://github.com/TeamNewPipe/NewPipeExtractor/issues)
    — a global breakage will have a fresh, very active issue, usually with a fix
@@ -420,23 +408,24 @@ locally.
    the fix is merged but unreleased, to the fix's **commit SHA** (JitPack builds any
    commit, e.g. `newpipeextractor = "e1853be2b"`).
 3. Verify extraction against live YouTube:
-   `gradlew :app:testDebugUnitTest --tests "io.pickwick.app.ExtractorSmokeTest"`
+   `gradlew :app:testDebugUnitTest --tests "io.zoupitv.app.ExtractorSmokeTest"`
    — `resolvesStream` is the playback path kids feel first.
-4. `gradlew assembleDebug`, then `adb install -r` to each device (or ship a
-   self-update release, see above).
+4. `gradlew assembleRelease`, then `adb install -r` to each device (see
+   *Updating* above).
 
 Transient failures (throttling, flaky Wi-Fi, bot checks) are already retried with
 escalating backoff inside `YouTubeRepository` — a real breakage is one that
 persists across retries and app restarts.
 
-## Roadmap
+## Staying in sync with Pickwick
 
-- [x] First public GitHub release (signed APK + self-update live)
-- [x] Kid profiles: per-kid channels, history, screen time, AI verdicts,
-      who's-watching screen with remote-code profile locks
-- [x] Contribution scaffolding (CI canary, community whitelists, issue templates)
-- [x] AI-assisted curation (channel discovery + rules-based screening)
-- [x] Offline downloads with parent approval
-- [x] Donations / sustainability
-- [x] Settings split into pages, with a page per kid
-- [x] RSS podcasts, outside screen time, mixable with videos in Up next
+The upstream project is the `upstream` git remote:
+
+```
+git fetch upstream
+git merge upstream/main
+```
+
+Expect conflicts in files the fork renamed (the `io.zoupitv.app` package, app
+name and signing properties). Check [FORK.md](FORK.md) to see what the fork
+changed on purpose.

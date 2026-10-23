@@ -15,8 +15,8 @@ Work log: [LOGS.md](LOGS.md)
 ### Identity
 - App ID and Kotlin package `io.zoupitv.app`, launcher label **ZoupiTV**
   (earlier fork builds were `io.pickwick.home` / **Zoupi**). It is a separate
-  app from both, so it starts with empty data; bring curation over with the
-  whitelist import or by re-pairing. Official `io.pickwick.app` and the old
+  app from both, so it starts with empty data; bring channels over by
+  exporting a whitelist from Pickwick and importing it. Official `io.pickwick.app` and the old
   `io.pickwick.home` install can stay alongside it.
 - Pairing QR deep link is `zoupitv://pair`, so scanning a ZoupiTV TV opens the
   ZoupiTV phone app, not upstream Pickwick. Pair a ZoupiTV TV with a ZoupiTV
