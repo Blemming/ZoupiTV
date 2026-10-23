@@ -3,6 +3,8 @@ package io.pickwick.app.ui
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -15,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -25,8 +28,54 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 @Composable
+internal fun NetworkHomeRow(
+    profileId: String?, firstFocus: FocusRequester,
+    onOpenFolder: (String, String) -> Unit
+) {
+    val context = LocalContext.current
+    val library = remember { SmbLibrary(context) }
+    var config by remember(profileId) { mutableStateOf<Whitelist?>(null) }
+    LaunchedEffect(profileId) {
+        while (true) {
+            config = withContext(Dispatchers.IO) { ConfigStore(context).load() }
+            delay(3000)
+        }
+    }
+    val catalogs = config?.let { w ->
+        w.networkCatalogs.filter { w.networkCatalogFor(it.id, profileId) != null }
+    }.orEmpty()
+    val covers by produceState<Map<String, String?>>(emptyMap(), catalogs) {
+        value = withContext(Dispatchers.IO) { catalogs.associate { it.id to library.cover(it, "") } }
+    }
+    var focusPlaced by remember(profileId) { mutableStateOf(false) }
+    LaunchedEffect(catalogs) {
+        if (!focusPlaced && catalogs.isNotEmpty()) {
+            withFrameNanos { }
+            focusPlaced = runCatching { firstFocus.requestFocus(); true }.getOrDefault(false)
+        }
+    }
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        modifier = Modifier.dpadHeldScrollThrottle(keys = DPAD_HORIZONTAL)
+    ) {
+        items(catalogs, key = { it.id }) { catalog ->
+            ArtworkTile(
+                title = catalog.name, thumbnail = covers[catalog.id], fallback = "📁",
+                source = SourceBadge.FOLDER, timePercent = catalog.timePercent,
+                modifier = (if (catalog == catalogs.first()) Modifier.focusRequester(firstFocus) else Modifier).width(150.dp),
+                onClick = { onOpenFolder(catalog.id, "") }
+            )
+        }
+    }
+}
+
+@Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun NetworkLibraryScreen(profileId: String?, vm: MainViewModel? = null, onBack: () -> Unit) {
+internal fun NetworkLibraryScreen(
+    profileId: String?, vm: MainViewModel? = null,
+    initialCatalogId: String? = null, initialPath: String = "", onBack: () -> Unit
+) {
     val context = LocalContext.current
     val isTv = remember {
         (context.getSystemService(android.content.Context.UI_MODE_SERVICE) as android.app.UiModeManager)
@@ -61,8 +110,8 @@ internal fun NetworkLibraryScreen(profileId: String?, vm: MainViewModel? = null,
         )
     }
     var config by remember { mutableStateOf<Whitelist?>(null) }
-    var catalogId by remember { mutableStateOf<String?>(null) }
-    var path by remember { mutableStateOf("") }
+    var catalogId by remember { mutableStateOf(initialCatalogId) }
+    var path by remember { mutableStateOf(initialPath) }
     var refresh by remember { mutableIntStateOf(0) }
     var resume by remember { mutableIntStateOf(0) }
     var forceRefresh by remember { mutableStateOf(false) }
@@ -103,7 +152,8 @@ internal fun NetworkLibraryScreen(profileId: String?, vm: MainViewModel? = null,
         }
     }
     fun back() {
-        if (catalogId == null) onBack()
+        if (catalogId == initialCatalogId && path == initialPath) onBack()
+        else if (catalogId == null) onBack()
         else if (path.isNotEmpty()) path = path.substringBeforeLast('/', "")
         else catalogId = null
     }

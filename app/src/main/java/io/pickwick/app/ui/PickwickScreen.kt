@@ -74,9 +74,10 @@ fun PickwickScreen(
 ) {
     val state by vm.state.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
-    var networkOpen by remember(activeProfile?.id) { mutableStateOf(false) }
-    if (networkOpen) {
-        NetworkLibraryScreen(activeProfile?.id, vm) { networkOpen = false }
+    var networkLocation by remember(activeProfile?.id) { mutableStateOf<Pair<String?, String>?>(null) }
+    if (networkLocation != null) {
+        val (catalogId, path) = networkLocation!!
+        NetworkLibraryScreen(activeProfile?.id, vm, catalogId, path) { networkLocation = null }
         return
     }
     var podcastOpen by remember(activeProfile?.id) { mutableStateOf<String?>(null) }
@@ -155,7 +156,8 @@ fun PickwickScreen(
                             onOpen = vm::openChannel,
                             onOpenWatchlist = vm::openWatchlist,
                             hasNetworkCatalogs = state.hasNetworkCatalogs,
-                            onOpenNetworkCatalogs = { networkOpen = true },
+                            onOpenNetworkCatalogs = { networkLocation = null to "" },
+                            onOpenNetworkFolder = { catalogId, path -> networkLocation = catalogId to path },
                             podcasts = state.podcasts,
                             onOpenPodcast = { podcastOpen = it.id },
                             hasWatchLater = state.watchLater.isNotEmpty(),
@@ -183,7 +185,7 @@ fun PickwickScreen(
                                 onSurprise = vm::surpriseMe,
                                 onOpenWatchlist = vm::openWatchlist,
                                 hasNetworkCatalogs = state.hasNetworkCatalogs,
-                                onOpenNetworkCatalogs = { networkOpen = true },
+                                onOpenNetworkCatalogs = { networkLocation = null to "" },
                                 podcasts = state.podcasts,
                                 onOpenPodcast = { podcastOpen = it.id },
                                 hasWatchLater = state.watchLater.isNotEmpty(),

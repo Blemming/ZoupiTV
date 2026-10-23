@@ -22,6 +22,10 @@ Upstream GPL-3.0 license and attribution are retained.
   a Shuffle action. Its order stays stable during browsing and playback return.
   Existing shortcuts live in Library. Phone layout and pairing are unchanged.
 
+- Version `0.10.0-home.3` puts permitted network series tiles above Explore,
+  Channels at the bottom, and a second Shuffle button at the end of the feed.
+  Series tiles open directly into the existing network browser.
+
 ## Build and update
 
 Release signing material lives outside the repository at

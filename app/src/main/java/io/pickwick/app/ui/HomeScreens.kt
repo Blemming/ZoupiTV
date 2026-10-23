@@ -428,6 +428,7 @@ internal fun TvHomeRows(
     onOpenWatchlist: () -> Unit,
     hasNetworkCatalogs: Boolean = false,
     onOpenNetworkCatalogs: () -> Unit = {},
+    onOpenNetworkFolder: (String, String) -> Unit = { _, _ -> },
     podcasts: List<PodcastFeed> = emptyList(),
     onOpenPodcast: (PodcastFeed) -> Unit = {},
     hasWatchLater: Boolean = false,
@@ -445,7 +446,7 @@ internal fun TvHomeRows(
     }
     val podcastCovers = rememberPodcastCovers(podcasts)
     val firstTileFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstTileFocus.requestFocus() } }
+    LaunchedEffect(Unit) { if (!hasNetworkCatalogs) runCatching { firstTileFocus.requestFocus() } }
 
     androidx.compose.foundation.lazy.LazyColumn(
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -468,27 +469,13 @@ internal fun TvHomeRows(
             }
         }
 
-        if (channels.isNotEmpty()) item(key = "channels") {
+        if (hasNetworkCatalogs) item(key = "network-contents") {
             Column {
-                TvRowTitle("Channels")
+                TvRowTitle("Network shares")
                 CompositionLocalProvider(
                     androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
                 ) {
-                    androidx.compose.foundation.lazy.LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        modifier = Modifier.dpadHeldScrollThrottle(keys = DPAD_HORIZONTAL)
-                    ) {
-                        items(channels.size, key = { channels[it].id }) { i ->
-                            ChannelTile(
-                                channels[i],
-                                isNew = channels[i].id in newBadges,
-                                onOpen = onOpen,
-                                modifier = (if (i == 0) Modifier.focusRequester(firstTileFocus)
-                                    else Modifier).width(150.dp)
-                            )
-                        }
-                    }
+                    NetworkHomeRow(activeProfile?.id, firstTileFocus, onOpenNetworkFolder)
                 }
             }
         }
@@ -507,7 +494,7 @@ internal fun TvHomeRows(
                         items(podcasts.size, key = { podcasts[it].id }) { i ->
                             PodcastTile(
                                 podcasts[i], podcastCovers[podcasts[i].id],
-                                modifier = (if (i == 0 && channels.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                modifier = (if (i == 0 && !hasNetworkCatalogs) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp),
                                 onClick = { onOpenPodcast(podcasts[i]) }
                             )
@@ -548,6 +535,13 @@ internal fun TvHomeRows(
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            item(key = "explore-shuffle-end") {
+                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                    OutlinedButton(onClick = onShuffle, modifier = Modifier.tvFocusHighlight()) {
+                        Text("🎲 Shuffle feed")
+                    }
+                }
+            }
         }
 
         item(key = "library") {
@@ -564,14 +558,14 @@ internal fun TvHomeRows(
                         if (hasQueue) {
                             item(key = "queue") {
                                 QueueTile(
-                                    (if (channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                    (if (!hasNetworkCatalogs && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp), onOpenQueue
                                 )
                             }
                         }
                         item(key = "watchlist") {
                             WatchlistTile(
-                                (if (!hasQueue && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                (if (!hasQueue && !hasNetworkCatalogs && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
                                 else Modifier).width(150.dp), onOpenWatchlist
                             )
                         }
@@ -584,6 +578,30 @@ internal fun TvHomeRows(
                             item(key = "watch-later") {
                                 WatchLaterTile(Modifier.width(150.dp), onOpenWatchLater)
                             }
+                        }
+                    }
+                }
+            }
+        }
+        if (channels.isNotEmpty()) item(key = "channels") {
+            Column {
+                TvRowTitle("Channels")
+                CompositionLocalProvider(
+                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
+                ) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        modifier = Modifier.dpadHeldScrollThrottle(keys = DPAD_HORIZONTAL)
+                    ) {
+                        items(channels.size, key = { channels[it].id }) { i ->
+                            ChannelTile(
+                                channels[i],
+                                isNew = channels[i].id in newBadges,
+                                onOpen = onOpen,
+                                modifier = (if (i == 0 && !hasNetworkCatalogs && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                    else Modifier).width(150.dp)
+                            )
                         }
                     }
                 }
