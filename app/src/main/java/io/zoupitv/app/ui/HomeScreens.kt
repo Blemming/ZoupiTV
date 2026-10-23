@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.zoupitv.app.data.*
+import kotlinx.coroutines.launch
 
 internal val ChannelGridMinWidth = 160.dp
 
@@ -36,7 +38,8 @@ internal val ChannelGridMinWidth = 160.dp
 private fun KeepWatchingRow(
     items: List<VideoItem>,
     onPlay: (VideoItem) -> Unit,
-    onDismiss: (VideoItem) -> Unit
+    onDismiss: (VideoItem) -> Unit,
+    firstFocus: androidx.compose.ui.focus.FocusRequester? = null
 ) {
     androidx.compose.foundation.lazy.LazyRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -50,7 +53,7 @@ private fun KeepWatchingRow(
             val item = items[index]
             var focused by remember { mutableStateOf(false) }
             Box(
-                modifier = Modifier
+                modifier = (if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier)
                     .onFocusChanged { focused = it.isFocused || it.hasFocus }
                     // Touch long-press and remote hold-OK both dismiss the tile.
                     .dpadLongPress { onDismiss(item) }
@@ -460,9 +463,42 @@ internal fun TvHomeRows(
     }
     val podcastCovers = rememberPodcastCovers(podcasts)
     val firstTileFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { if (!hasNetworkCatalogs) runCatching { firstTileFocus.requestFocus() } }
+    val shuffleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Launch focus goes to the top-most row. The list scrolls to keep focus in
+    // view, so a requester on a lower row (Channels sits last) opened the app
+    // at the bottom. Explore fills in after the first frame; until it does,
+    // its Shuffle button stands in so focus never lands below it.
+    val firstRow = when {
+        hasNetworkCatalogs -> HomeFirstRow.NETWORK // NetworkHomeRow places its own focus
+        keepWatching.isNotEmpty() -> HomeFirstRow.KEEP_WATCHING
+        podcasts.isNotEmpty() -> HomeFirstRow.PODCASTS
+        channels.isNotEmpty() && explore.isNotEmpty() -> HomeFirstRow.EXPLORE
+        channels.isNotEmpty() -> HomeFirstRow.SHUFFLE
+        else -> HomeFirstRow.LIBRARY
+    }
+    var focusPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(firstRow) {
+        if (focusPlaced || firstRow == HomeFirstRow.NETWORK) return@LaunchedEffect
+        withFrameNanos { }
+        val requester = if (firstRow == HomeFirstRow.SHUFFLE) shuffleFocus else firstTileFocus
+        focusPlaced = runCatching { requester.requestFocus(); true }.getOrDefault(false)
+        listState.scrollToItem(0)
+    }
+    // Both Shuffle buttons return to the top with focus on the upper one: the
+    // new feed starts there, and focus left on the bottom button would drag the
+    // list straight back down on the next D-pad press.
+    val shuffleToTop: () -> Unit = {
+        onShuffle()
+        scope.launch {
+            listState.scrollToItem(0)
+            runCatching { shuffleFocus.requestFocus() }
+        }
+    }
 
     androidx.compose.foundation.lazy.LazyColumn(
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         contentPadding = PaddingValues(vertical = 8.dp)
     ) {
@@ -477,7 +513,10 @@ internal fun TvHomeRows(
                     CompositionLocalProvider(
                         androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
                     ) {
-                        KeepWatchingRow(keepWatching, onPlay = onPlay, onDismiss = onDismissKeepWatching)
+                        KeepWatchingRow(
+                            keepWatching, onPlay = onPlay, onDismiss = onDismissKeepWatching,
+                            firstFocus = firstTileFocus.takeIf { firstRow == HomeFirstRow.KEEP_WATCHING }
+                        )
                     }
                 }
             }
@@ -508,7 +547,7 @@ internal fun TvHomeRows(
                         items(podcasts.size, key = { podcasts[it].id }) { i ->
                             PodcastTile(
                                 podcasts[i], podcastCovers[podcasts[i].id],
-                                modifier = (if (i == 0 && !hasNetworkCatalogs) Modifier.focusRequester(firstTileFocus)
+                                modifier = (if (i == 0 && firstRow == HomeFirstRow.PODCASTS) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp),
                                 onClick = { onOpenPodcast(podcasts[i]) }
                             )
@@ -526,7 +565,10 @@ internal fun TvHomeRows(
                 ) {
                     TvRowTitle("Explore")
                     Spacer(Modifier.weight(1f))
-                    OutlinedButton(onClick = onShuffle, modifier = Modifier.tvFocusHighlight()) {
+                    OutlinedButton(
+                        onClick = shuffleToTop,
+                        modifier = Modifier.focusRequester(shuffleFocus).tvFocusHighlight()
+                    ) {
                         Text("🎲 Shuffle")
                     }
                 }
@@ -534,15 +576,19 @@ internal fun TvHomeRows(
             if (explore.isEmpty()) item(key = "explore-empty") {
                 Text("No videos ready to explore yet.", modifier = Modifier.padding(8.dp))
             }
-            items(explore.chunked(3), key = { row -> "explore-${row.first().video.url}" }) { row ->
+            itemsIndexed(explore.chunked(3), key = { _, row -> "explore-${row.first().video.url}" }) { rowIndex, row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    row.forEach { item ->
+                    row.forEachIndexed { i, item ->
                         key(item.video.url) {
                             Box(Modifier.weight(1f)) {
-                                VideoTile(item, null, onPlay, null, emptySet(), emptySet(), false)
+                                VideoTile(
+                                    item,
+                                    firstTileFocus.takeIf { rowIndex == 0 && i == 0 && firstRow == HomeFirstRow.EXPLORE },
+                                    onPlay, null, emptySet(), emptySet(), false
+                                )
                             }
                         }
                     }
@@ -551,7 +597,7 @@ internal fun TvHomeRows(
             }
             item(key = "explore-shuffle-end") {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                    OutlinedButton(onClick = onShuffle, modifier = Modifier.tvFocusHighlight()) {
+                    OutlinedButton(onClick = shuffleToTop, modifier = Modifier.tvFocusHighlight()) {
                         Text("🎲 Shuffle feed")
                     }
                 }
@@ -572,14 +618,14 @@ internal fun TvHomeRows(
                         if (hasQueue) {
                             item(key = "queue") {
                                 QueueTile(
-                                    (if (!hasNetworkCatalogs && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                    (if (firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp), onOpenQueue
                                 )
                             }
                         }
                         item(key = "watchlist") {
                             WatchlistTile(
-                                (if (!hasQueue && !hasNetworkCatalogs && channels.isEmpty() && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
+                                (if (!hasQueue && firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
                                 else Modifier).width(150.dp), onOpenWatchlist
                             )
                         }
@@ -613,8 +659,7 @@ internal fun TvHomeRows(
                                 channels[i],
                                 isNew = channels[i].id in newBadges,
                                 onOpen = onOpen,
-                                modifier = (if (i == 0 && !hasNetworkCatalogs && podcasts.isEmpty()) Modifier.focusRequester(firstTileFocus)
-                                    else Modifier).width(150.dp)
+                                modifier = Modifier.width(150.dp)
                             )
                         }
                     }
@@ -623,6 +668,8 @@ internal fun TvHomeRows(
         }
     }
 }
+
+private enum class HomeFirstRow { NETWORK, KEEP_WATCHING, PODCASTS, EXPLORE, SHUFFLE, LIBRARY }
 
 // One spelling per special tile: the phone grid and the TV row draw the same
 // ones, and a repaint of one layout must not drift from the other.
