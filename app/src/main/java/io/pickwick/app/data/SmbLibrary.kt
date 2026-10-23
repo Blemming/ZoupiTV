@@ -88,7 +88,7 @@ class SmbLibrary(private val context: Context) {
                     }.getOrNull()
                 })
         } }
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList()).let(::preferMp4Companions)
 
     fun list(c: SmbCatalog, path: String): List<NetworkFile> {
         val old = cached(c, path).associateBy { it.path }
@@ -112,7 +112,7 @@ class SmbLibrary(private val context: Context) {
             }
         }
         if (result.size > 10000) throw IOException("This folder has too many entries. Select a smaller folder.")
-        val sorted = result.sortedWith { a, b ->
+        val sorted = preferMp4Companions(result).sortedWith { a, b ->
             if (a.directory != b.directory) if (a.directory) -1 else 1
             else SmbPaths.naturalOrder.compare(a.name, b.name)
         }

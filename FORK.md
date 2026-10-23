@@ -26,6 +26,11 @@ Upstream GPL-3.0 license and attribution are retained.
   Channels at the bottom, and a second Shuffle button at the end of the feed.
   Series tiles open directly into the existing network browser.
 
+- Version `0.10.0-home.4` prefers a same-folder MP4 companion over an AVI
+  when both have the same filename stem, including cached network listings.
+  This keeps preserved AVI originals out of the child-facing episode list
+  after compatible copies are added.
+
 ## Build and update
 
 Release signing material lives outside the repository at
