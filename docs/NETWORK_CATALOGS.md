@@ -128,10 +128,10 @@ screen-time enforcement and offline folder-navigation checks. This uses the
 signed release build. Run connected tests on a test device, not a family's
 active player; the Android test runner installs and removes test packages.
 
-Opt-in read-only integration tests use `PICKWICK_SMB_TEST_HOST`, optional
-`PICKWICK_SMB_TEST_PORT` (445), `PICKWICK_SMB_TEST_SHARE` and
-`PICKWICK_SMB_TEST_FILE` (relative to the share). Authenticated tests additionally
-use `PICKWICK_SMB_TEST_USER` and `PICKWICK_SMB_TEST_PASSWORD`; never commit secrets.
+Opt-in read-only integration tests use `ZOUPITV_SMB_TEST_HOST`, optional
+`ZOUPITV_SMB_TEST_PORT` (445), `ZOUPITV_SMB_TEST_SHARE` and
+`ZOUPITV_SMB_TEST_FILE` (relative to the share). Authenticated tests additionally
+use `ZOUPITV_SMB_TEST_USER` and `ZOUPITV_SMB_TEST_PASSWORD`; never commit secrets.
 Without these variables the integration tests are skipped.
 
 For an isolated local fixture, install Impacket in a test environment and run
