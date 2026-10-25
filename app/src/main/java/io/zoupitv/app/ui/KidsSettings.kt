@@ -104,6 +104,7 @@ fun KidsSection(
 private fun rulesSummary(l: Limits): String? {
     val parts = buildList {
         l.sessionMinutes?.let { add("$it min sessions") }
+        l.weekendSessionMinutes?.let { add(if (it == 0) "no weekend timer" else "$it min on weekends") }
         if (l.windows.isNotEmpty()) {
             add("${l.windows.size} blocked time${if (l.windows.size == 1) "" else "s"}")
         }

@@ -394,19 +394,21 @@ class ConfigStore(context: Context) {
             val breakPass = l.breakPassUntilMillis?.let { ";BP:$it" } ?: ""
             // Same shape as the break pass: only present when set, so families
             // without the rule keep their hash across the build that added it.
-            val minVideo = l.minVideoMinutes?.let { ";MV:$it" } ?: ""
-            if (legacy != null || l.windows.isEmpty()) return base + breakPass + minVideo
+            val optional = (l.minVideoMinutes?.let { ";MV:$it" } ?: "") +
+                (l.weekendSessionMinutes?.let { ";WS:$it" } ?: "")
+            if (legacy != null || l.windows.isEmpty()) return base + breakPass + optional
             return base + l.windows.joinToString(";", prefix = ";W:") { w ->
                 // Parent-typed text is scrubbed of this format's separators so
                 // two different window lists can't canonicalize identically.
                 "${w.id},${w.label.replace(Regex("[,;]"), " ")},${w.startMin},${w.endMin}," +
                     "${w.days.sorted().joinToString(".")},${w.passUntilMillis ?: 0}," +
                     if (w.allowListening) "1" else "0"
-            } + breakPass + minVideo
+            } + breakPass + optional
         }
 
         private fun limitsToJson(l: Limits) = JSONObject().apply {
             l.sessionMinutes?.let { put("session", it) }
+            l.weekendSessionMinutes?.let { put("weekendSession", it) }
             l.weekdaySessions?.let { put("weekdaySessions", it) }
             l.weekendSessions?.let { put("weekendSessions", it) }
             l.breakMinutes?.let { put("breakMinutes", it) }
@@ -501,6 +503,7 @@ class ConfigStore(context: Context) {
             }
             return Limits(
                 sessionMinutes = opt("session"),
+                weekendSessionMinutes = opt("weekendSession"),
                 weekdaySessions = opt("weekdaySessions"),
                 weekendSessions = opt("weekendSessions"),
                 breakMinutes = opt("breakMinutes"),

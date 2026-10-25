@@ -107,9 +107,18 @@ data class TimeWindow(
     val allowListening: Boolean = false
 )
 
+/** Session length on a weekday or weekend; null = no session timer that day. */
+fun Limits.sessionMinutesFor(weekend: Boolean): Int? =
+    if (weekend && weekendSessionMinutes != null) weekendSessionMinutes.takeIf { it > 0 } else sessionMinutes
+
 /** Screen-time rules, set in the parent settings UI. All optional. */
 data class Limits(
     val sessionMinutes: Int? = null,
+    /**
+     * Weekend override for [sessionMinutes]: null = same as weekdays, 0 = no
+     * session timer on weekends. Read through [sessionMinutesFor].
+     */
+    val weekendSessionMinutes: Int? = null,
     val weekdaySessions: Int? = null,
     val weekendSessions: Int? = null,
     val breakMinutes: Int? = null,
@@ -397,6 +406,7 @@ object WhitelistExporter {
     private fun limitsComment(l: Limits): String? {
         val lines = buildList {
             l.sessionMinutes?.let { add("time per session: $it min") }
+            l.weekendSessionMinutes?.let { add("time per session on weekends: ${if (it == 0) "off" else "$it min"}") }
             l.weekdaySessions?.let { add("weekday sessions: $it") }
             l.weekendSessions?.let { add("weekend sessions: $it") }
             l.breakMinutes?.let { add("break between sessions: $it min") }

@@ -6,6 +6,7 @@ import io.zoupitv.app.data.Whitelist
 import io.zoupitv.app.data.WhitelistEntry
 import io.zoupitv.app.data.WhitelistExporter
 import io.zoupitv.app.data.WhitelistParser
+import io.zoupitv.app.data.sessionMinutesFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -60,6 +61,31 @@ class ConfigStoreJsonTest {
         )
         // …but a changed rate must change the fingerprint (it changes behavior).
         assertNotEquals(ConfigStore.fingerprint(plain), ConfigStore.fingerprint(halved))
+    }
+
+    @Test
+    fun `weekend session time round-trips, moves the fingerprint and overrides weekdays`() {
+        val base = Whitelist(listOf(entry("UCa")), emptySet(),
+            limits = io.zoupitv.app.data.Limits(sessionMinutes = 30, minVideoMinutes = 3))
+        val off = base.copy(limits = base.limits.copy(weekendSessionMinutes = 0))
+        val longer = base.copy(limits = base.limits.copy(weekendSessionMinutes = 60))
+
+        assertEquals(0, ConfigStore.fromJson(ConfigStore.toJson(off)).limits.weekendSessionMinutes)
+        assertEquals(60, ConfigStore.fromJson(ConfigStore.toJson(longer)).limits.weekendSessionMinutes)
+        assertEquals(null, ConfigStore.fromJson(ConfigStore.toJson(base)).limits.weekendSessionMinutes)
+
+        // Must reach paired devices even alongside the minimum-length rule.
+        assertNotEquals(ConfigStore.fingerprint(base), ConfigStore.fingerprint(off))
+        assertNotEquals(ConfigStore.fingerprint(off), ConfigStore.fingerprint(longer))
+
+        assertEquals(30, base.limits.sessionMinutesFor(weekend = true))
+        assertEquals(null, off.limits.sessionMinutesFor(weekend = true))
+        assertEquals(30, off.limits.sessionMinutesFor(weekend = false))
+        assertEquals(60, longer.limits.sessionMinutesFor(weekend = true))
+        // Timer off on weekdays, on at weekends.
+        val weekendOnly = io.zoupitv.app.data.Limits(weekendSessionMinutes = 45)
+        assertEquals(null, weekendOnly.sessionMinutesFor(weekend = false))
+        assertEquals(45, weekendOnly.sessionMinutesFor(weekend = true))
     }
 
     @Test

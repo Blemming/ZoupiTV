@@ -11,7 +11,8 @@ import java.util.Locale
  * (see [Limits]).
  *
  * Model (no forfeiting):
- *  - Daily budget = session minutes × weekday/weekend session count.
+ *  - Daily budget = the day's session minutes × weekday/weekend session count
+ *    (weekends may set their own session length, or none).
  *    Only actual watch time draws it down; stopping early wastes nothing.
  *  - The session length also caps one *sitting*: after that much
  *    continuous-ish watching, a break lock forces a rest — but only while a
@@ -93,13 +94,14 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
         // still blocking" report, and invisible without this line.
         android.util.Log.i(
             "ZoupiTV",
-            "limits[$profileSuffix] <- session=${l.sessionMinutes} " +
+            "limits[$profileSuffix] <- session=${l.sessionMinutes} weSession=${l.weekendSessionMinutes} " +
                 "wd=${l.weekdaySessions} we=${l.weekendSessions} break=${l.breakMinutes} " +
                 "breakPass=${l.breakPassUntilMillis} " +
                 "windows=${l.windows.joinToString { it.label }} paused=${l.pausedUntilMillis}"
         )
         prefs.edit()
             .putInt("l_session", l.sessionMinutes ?: -1)
+            .putInt("l_weSession", l.weekendSessionMinutes ?: -1)
             .putInt("l_wd", l.weekdaySessions ?: -1)
             .putInt("l_we", l.weekendSessions ?: -1)
             .putInt("l_break", l.breakMinutes ?: -1)
@@ -113,6 +115,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
         fun get(key: String) = prefs.getInt(key, -1).takeIf { it >= 0 }
         return Limits(
             sessionMinutes = get("l_session"),
+            weekendSessionMinutes = get("l_weSession"),
             weekdaySessions = get("l_wd"),
             weekendSessions = get("l_we"),
             breakMinutes = get("l_break"),
@@ -148,7 +151,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
 
     /** Daily watch budget in ms (incl. parent-granted bonus), or null when not configured. */
     private fun dailyBudgetMs(l: Limits): Long? {
-        val perSession = l.sessionMinutes ?: return null
+        val perSession = l.sessionMinutesFor(isWeekend()) ?: return null
         val count = (if (isWeekend()) l.weekendSessions else l.weekdaySessions) ?: return null
         return perSession * count * 60_000L + prefs.getLong("bonusMs", 0)
     }
@@ -280,7 +283,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
         // a rest of the configured length. The daily budget above still caps
         // the day, so this isn't unlimited watching.
         val breakLen = l.breakMinutes ?: return null
-        val sittingCapMs = l.sessionMinutes?.let { it * 60_000L } ?: return null
+        val sittingCapMs = l.sessionMinutesFor(isWeekend())?.let { it * 60_000L } ?: return null
         if (sitting >= sittingCapMs) {
             // The parent's skip: no lock, a fresh sitting, and the film plays
             // on. The daily budget above still caps the day.
@@ -316,7 +319,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
             }
             // The sitting cap only counts while it can actually lock (break
             // set, and no unspent skip waiting to waive it).
-            if (l.breakMinutes != null && !breakPassActive(l)) l.sessionMinutes?.let { cap ->
+            if (l.breakMinutes != null && !breakPassActive(l)) l.sessionMinutesFor(isWeekend())?.let { cap ->
                 candidates += (cap * 60_000L - prefs.getLong("sittingWatchedMs", 0))
                     .coerceAtLeast(0) * 100 / multiplierPercent
             }
@@ -389,7 +392,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
     fun remainingTodayMin(l: Limits): Int? {
         rolloverIfNewDay()
         if (isPaused(l)) return 0
-        val perSession = l.sessionMinutes ?: return null
+        val perSession = l.sessionMinutesFor(isWeekend()) ?: return null
         val count = (if (isWeekend()) l.weekendSessions else l.weekdaySessions) ?: return null
         val budget = perSession * count * 60_000L + prefs.getLong("bonusMs", 0)
         return ((budget - prefs.getLong("dailyWatchedMs", 0)).coerceAtLeast(0) / 60_000L).toInt()
@@ -443,7 +446,7 @@ class SessionGuard(context: Context, private val profileSuffix: String = "") {
             budgetTodayMin = budget?.let { (it / 60_000).toInt() },
             bonusTodayMin = (prefs.getLong("bonusMs", 0) / 60_000).toInt(),
             sittingWatchedMin = (prefs.getLong("sittingWatchedMs", 0) / 60_000).toInt(),
-            sittingCapMin = l.sessionMinutes,
+            sittingCapMin = l.sessionMinutesFor(isWeekend()),
             state = state,
             breakUntil = lockUntil.takeIf { it > now }?.let { timeOf(it) }
         )

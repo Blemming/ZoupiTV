@@ -31,6 +31,7 @@ import io.zoupitv.app.data.SessionGuard
 import io.zoupitv.app.data.TimeWindow
 import io.zoupitv.app.data.TimeWindows
 import io.zoupitv.app.data.WEEKDAYS
+import io.zoupitv.app.data.sessionMinutesFor
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,12 +53,39 @@ internal fun RulesSection(
 ) {
     SectionTitle("Rules")
     SettingsCard {
+        val weekendSession = limits.weekendSessionMinutes
         StepperRow(
-            label = "Time per session",
+            label = if (weekendSession != null) "Time per session on weekdays" else "Time per session",
             value = limits.sessionMinutes, step = 5, min = 5, max = 240,
             format = { "$it min" }, picker = StepperPicker.Minutes,
             onChanged = { onChanged(limits.copy(sessionMinutes = it)) }
         )
+        SettingsDivider()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.heightIn(min = 44.dp).padding(vertical = 2.dp)
+        ) {
+            Text("Different time on weekends", modifier = Modifier.weight(1f))
+            Switch(
+                modifier = Modifier.tvFocusHighlight(),
+                checked = weekendSession != null,
+                // Starts from the weekday value, so flipping it on changes nothing
+                // until the parent picks a weekend figure.
+                onCheckedChange = { on ->
+                    onChanged(limits.copy(weekendSessionMinutes = if (on) limits.sessionMinutes ?: 0 else null))
+                }
+            )
+        }
+        if (weekendSession != null) {
+            SettingsDivider()
+            // Off here is a stored 0, not null: null means "same as weekdays".
+            StepperRow(
+                label = "Time per session on weekends",
+                value = weekendSession.takeIf { it > 0 }, step = 5, min = 5, max = 240,
+                format = { "$it min" }, picker = StepperPicker.Minutes,
+                onChanged = { onChanged(limits.copy(weekendSessionMinutes = it ?: 0)) }
+            )
+        }
         SettingsDivider()
         StepperRow(
             label = "Sessions on weekdays",
@@ -87,11 +115,13 @@ internal fun RulesSection(
             }
         }
         val summary = buildString {
-            val s = limits.sessionMinutes
+            val sd = limits.sessionMinutesFor(weekend = false)
+            val se = limits.sessionMinutesFor(weekend = true)
             val wd = limits.weekdaySessions
             val we = limits.weekendSessions
-            if (s != null && wd != null) append("Weekdays: up to ${s * wd} min total. ")
-            if (s != null && we != null) append("Weekends: up to ${s * we} min total.")
+            if (sd != null && wd != null) append("Weekdays: up to ${sd * wd} min total. ")
+            if (se != null && we != null) append("Weekends: up to ${se * we} min total.")
+            else if (limits.weekendSessionMinutes == 0) append("Weekends: no session timer.")
             if (isEmpty()) {
                 // A bedtime with all steppers Off is a real configuration — don't
                 // contradict the blocked-times card below this one.
