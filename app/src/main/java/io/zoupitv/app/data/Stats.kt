@@ -17,9 +17,10 @@ class StatsCache(context: Context) {
     private val dir = File(context.filesDir, "stats_cache").apply { mkdirs() }
     private val digest = DigestStore(File(context.filesDir, "digest"))
 
-    fun save(deviceToken: String, statsJson: String) {
+    /** [cacheKey] separates one kid's snapshot from the device's whoever-is-active one; see [Digest.cacheKey]. */
+    fun save(deviceToken: String, statsJson: String, cacheKey: String = deviceToken) {
         runCatching {
-            File(dir, "$deviceToken.json").writeText(
+            File(dir, "$cacheKey.json").writeText(
                 JSONObject()
                     .put("at", System.currentTimeMillis())
                     .put("stats", statsJson)
@@ -49,8 +50,8 @@ class StatsCache(context: Context) {
     }
 
     /** The last snapshot as (fetchedAt, payload json), or null if never fetched. */
-    fun load(deviceToken: String): Pair<Long, String>? = runCatching {
-        val file = File(dir, "$deviceToken.json")
+    fun load(cacheKey: String): Pair<Long, String>? = runCatching {
+        val file = File(dir, "$cacheKey.json")
         if (!file.exists()) return@runCatching null
         val root = JSONObject(file.readText())
         root.getLong("at") to root.getString("stats")

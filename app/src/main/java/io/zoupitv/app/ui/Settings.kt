@@ -654,9 +654,6 @@ private fun AdminScreen(
                             onOpenStats = { statsDevice = it },
                             onConfigReplaced = { configEpoch++ }
                         )
-                        // Per-device Stats answers "what's happening today"; this
-                        // answers "how did the week go" across every device.
-                        CompactButton(onClick = { digestOpen = true }) { Text("📅 Weekly digest") }
                     }
                     // Search index: who's the master, and how far each channel's
                     // crawl has got. Read-only — the master does the work.
@@ -741,23 +738,23 @@ private fun AdminScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        // Donations fund the re-shipping treadmill (YouTube breaks playback every
-        // few weeks). Deliberately at the top: the slot is seen on every visit.
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+        // Per-device Stats answers "what's happening today"; this answers "how
+        // did the week go" for every kid. Top of the hub: it is the page a
+        // parent opens most, and it used to hide under Devices.
         ElevatedCard(
-            onClick = { uriHandler.openUri("https://pickwick.tv/donate.html") },
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+            onClick = { digestOpen = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp).tvFocusHighlight()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Text("❤️", style = MaterialTheme.typography.headlineSmall)
+                Text("📅", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Support Pickwick", fontWeight = FontWeight.SemiBold)
+                    Text("Weekly digest", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Free forever — but not maintenance-free",
+                        "How each kid's week went",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -201,4 +201,31 @@ class DigestTest {
         java.io.File(dir, "tok.json").writeText("not json")
         assertTrue(store.load("tok").isEmpty())
     }
+
+    @Test
+    fun `a shared device is asked about every kid, an assigned one about its kid only`() {
+        fun kid(id: String, name: String) = io.zoupitv.app.data.Profile(
+            id = id, name = name, colorArgb = 0xFFE53935L, avatar = "🦖",
+            age = null, limits = io.zoupitv.app.data.Limits(), pin = null
+        )
+        val dave = kid("aaaa1111", "Dave")
+        val katy = kid("bbbb2222", "Katy")
+        val tv = io.zoupitv.app.data.PairedDevice("TV", "10.0.0.2", 8765, "tok", id = "tv-id")
+        val tablet = io.zoupitv.app.data.PairedDevice("Tablet", "10.0.0.3", 8765, "tok", id = "tab-id")
+        val config = io.zoupitv.app.data.Whitelist(
+            emptyList(), emptySet(), profiles = listOf(dave, katy),
+            deviceProfiles = mapOf("tab-id" to "bbbb2222")
+        )
+        assertEquals(listOf(dave, katy), Digest.kidsOn(config, tv))
+        assertEquals(listOf(katy), Digest.kidsOn(config, tablet))
+        // An assignment to a since-deleted kid falls back to shared.
+        assertEquals(listOf(dave, katy),
+            Digest.kidsOn(config.copy(deviceProfiles = mapOf("tab-id" to "gone")), tablet))
+        assertEquals(listOf(null), Digest.kidsOn(config.copy(profiles = emptyList()), tv))
+
+        // Per-kid slots never collide with the device-wide snapshot or each other.
+        val slots = setOf(Digest.cacheKey(tv, null), Digest.cacheKey(tv, dave), Digest.cacheKey(tv, katy))
+        assertEquals(3, slots.size)
+        assertEquals(tv.key, Digest.cacheKey(tv, null))
+    }
 }

@@ -285,11 +285,22 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 .importJson(it, configStore.load().ai.rulesVersion) > 0
                         },
                         cacheStats = { device ->
+                            val cache = io.zoupitv.app.data.StatsCache(appContext)
                             LanClient.stats(device)?.let {
                                 // save() re-parses the whole payload and rewrites
                                 // digest baselines — off-main like every store write.
-                                withContext(Dispatchers.IO) {
-                                    io.zoupitv.app.data.StatsCache(appContext).save(device.key, it)
+                                withContext(Dispatchers.IO) { cache.save(device.key, it) }
+                            }
+                            // Each kid by name too, so a shared TV's other kids get
+                            // their daily digest baseline whoever is on screen.
+                            val kids = withContext(Dispatchers.IO) {
+                                io.zoupitv.app.data.Digest.kidsOn(configStore.load(), device)
+                            }
+                            kids.filterNotNull().forEach { kid ->
+                                LanClient.stats(device, kid.id)?.let {
+                                    withContext(Dispatchers.IO) {
+                                        cache.save(device.key, it, io.zoupitv.app.data.Digest.cacheKey(device, kid))
+                                    }
                                 }
                             }
                         },

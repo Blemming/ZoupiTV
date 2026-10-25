@@ -96,6 +96,23 @@ class DigestStore(private val dir: File) {
  */
 object Digest {
 
+    /**
+     * The kids [device] should be asked about, by name: its assigned kid, or
+     * every kid when it is shared. Asking without a name gets whoever the TV is
+     * showing, so a shared TV's other kids went missing from the week and their
+     * channel baselines only advanced on days they happened to be selected.
+     * [null] alone = a family without profiles.
+     */
+    fun kidsOn(config: Whitelist, device: PairedDevice): List<Profile?> {
+        if (config.profiles.isEmpty()) return listOf(null)
+        val assigned = device.id?.let { config.deviceProfiles[it] }
+        return config.profiles.filter { it.id == assigned }.ifEmpty { config.profiles }
+    }
+
+    /** One kid's snapshot slot in StatsCache; the bare device key stays whoever-is-active. */
+    fun cacheKey(device: PairedDevice, kid: Profile?): String =
+        kid?.let { "${device.key}-k${it.id}" } ?: device.key
+
     /** One kid-device's week, ready to render. */
     data class Weekly(
         /** Oldest→newest, exactly 7 entries ending on today; absent days are 0. */

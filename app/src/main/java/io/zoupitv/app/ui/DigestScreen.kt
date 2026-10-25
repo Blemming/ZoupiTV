@@ -50,6 +50,8 @@ fun WeeklyDigestScreen(
     BackHandler { onBack() }
 
     data class DeviceDigest(
+        /** device + kid: a shared TV yields one card per kid. */
+        val cardKey: String,
         val device: PairedDevice,
         val kidName: String?,
         val weekly: Digest.Weekly,
@@ -60,35 +62,54 @@ fun WeeklyDigestScreen(
     var aiEnabled by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        // Disk + JSON + one LAN round trip per device — all off-main; cached
-        // snapshots keep the screen honest when a TV is asleep.
+        // Disk + JSON + one LAN round trip per kid per device — all off-main;
+        // cached snapshots keep the screen honest when a TV is asleep.
         digests = withContext(Dispatchers.IO) {
-            aiEnabled = configStore.load().ai.enabled
+            val config = configStore.load()
+            aiEnabled = config.ai.enabled
             val statsCache = StatsCache(appContext)
             val digestStore = DigestStore(File(appContext.filesDir, "digest"))
             val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
             val today = fmt.format(Date())
-            pairingStore.paired().mapNotNull { device ->
-                val live = LanClient.stats(device)?.also { statsCache.save(device.key, it) }
-                val cached = if (live == null) statsCache.load(device.key) else null
-                val json = live ?: cached?.second
-                val payload = json?.let { Stats.parse(it) } ?: return@mapNotNull null
-                DeviceDigest(
-                    device = device,
-                    kidName = payload.profileName,
-                    // Baselines are keyed per kid — a shared TV's payload is
-                    // whichever profile is active, and its file must match.
-                    weekly = Digest.assemble(
-                        payload,
-                        digestStore.load(DigestStore.key(device.key, payload.profileName)),
-                        today,
-                        // A stale snapshot's "today" is the day it was fetched —
-                        // plotting it under the phone's today would move, say,
-                        // Tuesday's minutes onto Friday's bar.
-                        payloadDayKey = cached?.first?.let { fmt.format(Date(it)) } ?: today
-                    ),
-                    fresh = live != null
-                )
+            pairingStore.paired().flatMap { device ->
+                val kids = Digest.kidsOn(config, device)
+                kids.mapNotNull { kid ->
+                    val slot = Digest.cacheKey(device, kid)
+                    val live = LanClient.stats(device, kid?.id)?.also { statsCache.save(device.key, it, slot) }
+                    // Offline before this kid ever got a slot of their own: the
+                    // device-wide snapshot still counts if it was taken on them.
+                    val cached = if (live != null) null else statsCache.load(slot)
+                        ?: statsCache.load(device.key)?.takeIf { (_, json) ->
+                            kid == null || Stats.parse(json)?.profileName == kid.name
+                        }
+                    val json = live ?: cached?.second
+                    val payload = json?.let { Stats.parse(it) } ?: return@mapNotNull null
+                    // A TV too old for ?profile= answers for whoever is on screen;
+                    // don't file that under another kid's name.
+                    if (kid != null && payload.profileName != kid.name) return@mapNotNull null
+                    DeviceDigest(
+                        cardKey = slot,
+                        device = device,
+                        kidName = payload.profileName,
+                        // Baselines are keyed per kid, matching the kid the
+                        // payload was asked for.
+                        weekly = Digest.assemble(
+                            payload,
+                            digestStore.load(DigestStore.key(device.key, payload.profileName)),
+                            today,
+                            // A stale snapshot's "today" is the day it was fetched —
+                            // plotting it under the phone's today would move, say,
+                            // Tuesday's minutes onto Friday's bar.
+                            payloadDayKey = cached?.first?.let { fmt.format(Date(it)) } ?: today
+                        ),
+                        fresh = live != null
+                    ).takeIf { d ->
+                        // On a shared TV, a kid who watched nothing there this week
+                        // is noise, not a card.
+                        kids.size == 1 || d.weekly.totalMin > 0 || d.weekly.topChannels.isNotEmpty() ||
+                            d.weekly.blocked.isNotEmpty()
+                    }
+                }
             }
         }
     }
@@ -120,7 +141,7 @@ fun WeeklyDigestScreen(
                 else -> list.forEach { d ->
                     // Identity-keyed so per-card state (the AI summary) can't
                     // attach to the wrong device if the list ever changes.
-                    key(d.device.key) {
+                    key(d.cardKey) {
                         Spacer(Modifier.height(16.dp))
                         DeviceWeekCard(d.device, d.kidName, d.weekly, d.fresh, aiEnabled, configStore)
                     }
