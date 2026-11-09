@@ -57,6 +57,26 @@ fun formatClock(totalSeconds: Long): String {
 }
 
 /**
+ * "3 weeks ago" style, computed from a stored epoch (not cached text) so it
+ * stays accurate no matter how stale the on-disk video cache gets.
+ */
+fun formatRelativeDate(uploadMillis: Long): String? {
+    if (uploadMillis <= 0) return null
+    val days = ((System.currentTimeMillis() - uploadMillis) / 86_400_000L).coerceAtLeast(0)
+    return when {
+        days < 1 -> "today"
+        days < 2 -> "yesterday"
+        days < 7 -> "$days days ago"
+        days < 14 -> "1 week ago"
+        days < 30 -> "${days / 7} weeks ago"
+        days < 60 -> "1 month ago"
+        days < 365 -> "${days / 30} months ago"
+        days < 730 -> "1 year ago"
+        else -> "${days / 365} years ago"
+    }
+}
+
+/**
  * SponsorBlock-marked stretches on the player scrubber. Green by the same
  * borrowed-convention logic as [WatchedProgressRed]: SmartTube et al. taught
  * viewers that green-on-the-bar means "this part will be skipped".

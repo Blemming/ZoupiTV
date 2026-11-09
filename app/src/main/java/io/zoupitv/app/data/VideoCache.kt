@@ -28,7 +28,10 @@ class VideoCache(private val context: Context) {
                     title = p[1],
                     channelName = p[2],
                     thumbnailUrl = p[3].ifEmpty { null },
-                    durationSeconds = p[4].toLongOrNull() ?: 0L
+                    durationSeconds = p[4].toLongOrNull() ?: 0L,
+                    // Columns added later — absent in rows written by an older build.
+                    viewCount = p.getOrNull(5)?.toLongOrNull() ?: 0L,
+                    uploadDateMillis = p.getOrNull(6)?.toLongOrNull() ?: 0L
                 )
             }
         }.getOrDefault(emptyList())
@@ -45,7 +48,9 @@ class VideoCache(private val context: Context) {
                         v.title.tsvCell(),
                         v.channelName.tsvCell(),
                         v.thumbnailUrl.orEmpty(),
-                        v.durationSeconds.toString()
+                        v.durationSeconds.toString(),
+                        v.viewCount.toString(),
+                        v.uploadDateMillis.toString()
                     ).joinToString("\t")
                 }
             )

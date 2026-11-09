@@ -40,7 +40,11 @@ data class Video(
     val title: String,
     val channelName: String,
     val thumbnailUrl: String?,
-    val durationSeconds: Long
+    val durationSeconds: Long,
+    /** 0 = unknown (e.g. the RSS quick-feed path doesn't carry this). */
+    val viewCount: Long = 0,
+    /** Upload date as epoch millis, 0 = unknown. */
+    val uploadDateMillis: Long = 0
 ) {
     val videoId: String?
         // Sideloaded files carry a synthetic pickwick://local/<hash> URL; the
@@ -333,6 +337,7 @@ class YouTubeRepository {
         val idRegex = Regex("<yt:videoId>([A-Za-z0-9_-]{11})</yt:videoId>")
         val titleRegex = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL)
         val nameRegex = Regex("<name>(.*?)</name>", RegexOption.DOT_MATCHES_ALL)
+        val publishedRegex = Regex("<published>(.*?)</published>")
 
         entryRegex.findAll(xml).mapNotNull { entry ->
             val body = entry.groupValues[1]
@@ -343,7 +348,11 @@ class YouTubeRepository {
                 channelName = nameRegex.find(body)?.groupValues?.get(1)?.unescapeXml().orEmpty(),
                 thumbnailUrl = "https://i.ytimg.com/vi/$videoId/" +
                     (if (QualityTargets.videoThumbMinWidth >= 480) "hqdefault.jpg" else "mqdefault.jpg"),
-                durationSeconds = 0
+                durationSeconds = 0,
+                // No view count in the feed at all; the publish date is exact (not relative).
+                uploadDateMillis = publishedRegex.find(body)?.groupValues?.get(1)?.let {
+                    runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull()
+                } ?: 0
             )
         }.toList()
     }
@@ -480,6 +489,9 @@ class YouTubeRepository {
         title = name,
         channelName = uploaderName.orEmpty(),
         thumbnailUrl = thumbnails.pick(QualityTargets.videoThumbMinWidth),
-        durationSeconds = duration
+        durationSeconds = duration,
+        // NewPipe uses -1 for "not reported"; normalize to the app's 0-is-unknown.
+        viewCount = viewCount.coerceAtLeast(0),
+        uploadDateMillis = uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() ?: 0
     )
 }

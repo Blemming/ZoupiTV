@@ -252,6 +252,9 @@ class ConfigStore(context: Context) {
                 // Append-only-when-set, same reasoning — and it must be in the
                 // hash so the offline reconcile re-pushes a rate change.
                 w.listenPercent?.let { append(";LN:"); append(it) }
+                if (w.blockedWords.isNotEmpty()) {
+                    append(";BW:"); append(w.blockedWords.joinToString("\n"))
+                }
             }
             return java.security.MessageDigest.getInstance("SHA-256")
                 .digest(canonical.toByteArray())
@@ -360,6 +363,7 @@ class ConfigStore(context: Context) {
             if (!w.sponsorSkip) root.put("sponsorSkip", false)
             // Written only when set — absent means listening off (see Whitelist).
             w.listenPercent?.let { root.put("listen", it) }
+            if (w.blockedWords.isNotEmpty()) root.put("blockedWords", JSONArray(w.blockedWords))
             return root.toString(2)
         }
 
@@ -595,6 +599,10 @@ class ConfigStore(context: Context) {
                 masterDeviceToken = root.optString("master").ifEmpty { null },
                 sponsorSkip = root.optBoolean("sponsorSkip", true),
                 listenPercent = if (root.has("listen")) root.getInt("listen") else null,
+                blockedWords = root.optJSONArray("blockedWords")?.let { a ->
+                    require(a.length() <= 1000) { "Too many blocked words" }
+                    (0 until a.length()).map { a.getString(it).trim().take(200) }.filter { it.isNotEmpty() }
+                }.orEmpty(),
                 networkCatalogs = root.optJSONArray("networkCatalogs")?.let { a ->
                     (0 until a.length()).map { SmbCatalog.fromJson(a.getJSONObject(it)) }.distinctBy { it.id }
                 }.orEmpty(),

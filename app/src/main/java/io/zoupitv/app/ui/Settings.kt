@@ -369,6 +369,9 @@ private fun AdminScreen(
     var masterToken by remember(initial) { mutableStateOf(initial.masterDeviceToken) }
     var sponsorSkip by remember(initial) { mutableStateOf(initial.sponsorSkip) }
     var listenPercent by remember(initial) { mutableStateOf(initial.listenPercent) }
+    // Kept as the raw text so typing a comma or a new line isn't reformatted
+    // under the cursor; parsed into the config on every build.
+    var blockedWordsText by remember(initial) { mutableStateOf(initial.blockedWords.joinToString("\n")) }
     val migratedNetwork = remember(initial) { initial.migrateNetworkShares() }
     var networkCatalogs by remember(initial) { mutableStateOf(migratedNetwork.networkCatalogs) }
     var networkShares by remember(initial) { mutableStateOf(migratedNetwork.networkShares) }
@@ -457,7 +460,8 @@ private fun AdminScreen(
             networkCatalogs = networkCatalogs.map { it.copy(profileIds = it.profileIds.intersect(validIds)) },
             networkShares = networkShares,
             contentGroups = contentGroups,
-            podcasts = podcasts.map { it.copy(profileIds = it.profileIds.intersect(validIds)) }
+            podcasts = podcasts.map { it.copy(profileIds = it.profileIds.intersect(validIds)) },
+            blockedWords = parseBlockedWords(blockedWordsText)
         )
     }
 
@@ -597,6 +601,8 @@ private fun AdminScreen(
                     }
                 }
                 HubPage.Screening -> {
+                    SectionTitle("Blocked words")
+                    SettingsCard { BlockedWordsSection(blockedWordsText) { blockedWordsText = it } }
                     SectionTitle("AI content screening")
                     SettingsCard { AiScreeningSection(ai, profiles, onChanged = { ai = it }) }
                     if (ai.enabled) {
@@ -774,7 +780,8 @@ private fun AdminScreen(
             SettingsDivider()
             HubRow(
                 "🛡️", "Content screening",
-                if (ai.enabled) "AI screening on · review queue, discover" else "AI screening off"
+                (if (ai.enabled) "AI screening on · review queue, discover" else "AI screening off") +
+                    parseBlockedWords(blockedWordsText).size.let { if (it > 0) " · $it blocked words" else "" }
             ) { page = HubPage.Screening }
             SettingsDivider()
             HubRow("📱", "Devices", "Kid devices, downloads, search index") { page = HubPage.Devices }
@@ -802,6 +809,31 @@ private fun AdminScreen(
 }
 
 /** Settings pages, including the two content source branches. */
+/** One word or phrase per line or comma; blanks and repeats dropped. */
+private fun parseBlockedWords(text: String): List<String> =
+    text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+
+@Composable
+private fun BlockedWordsSection(text: String, onChanged: (String) -> Unit) {
+    Text(
+        "Videos whose title contains any of these words are hidden from every kid — " +
+            "home, channels, Surprise and search. One word or phrase per line. Whole " +
+            "words only, and capitals or accents don't matter: \"prank\" hides " +
+            "\"PRANK WARS\" but not \"pranksters\".",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChanged,
+        label = { Text("Blocked words") },
+        minLines = 3,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
 private enum class HubPage(val title: String) {
     ContentSources("Content Sources"),
     ContentGroups("Content groups"),

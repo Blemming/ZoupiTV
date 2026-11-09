@@ -222,7 +222,14 @@ data class Whitelist(
     val networkCatalogs: List<SmbCatalog> = emptyList(),
     val networkShares: List<SmbShare> = emptyList(),
     val contentGroups: List<ContentGroup> = emptyList(),
-    val podcasts: List<PodcastFeed> = emptyList()
+    val podcasts: List<PodcastFeed> = emptyList(),
+    /**
+     * Words or phrases that hide a video when they appear in its title —
+     * family-wide, applied wherever [Limits.minVideoMinutes] is. A cheap,
+     * deterministic net under (or instead of) AI screening: "prank" needs no
+     * model call and no API key.
+     */
+    val blockedWords: List<String> = emptyList()
 ) {
     fun profile(id: String?): Profile? = profiles.firstOrNull { it.id == id }
 
@@ -249,6 +256,31 @@ data class Whitelist(
     fun allowedIdsFor(profileId: String?): Set<String> =
         if (profileId == null) aiAllowedVideoIds
         else aiAllowedVideoIds + allowedFor.filterValues { profileId in it }.keys
+}
+
+/**
+ * The parent's blocked-words rule. Whole-word and case/accent-insensitive:
+ * "gun" hides "Nerf GUN battle" but not "Gunther's garden", and "evade"
+ * also catches "évadé" — a French title shouldn't slip through because the
+ * parent typed it without accents. Multi-word entries match as a phrase.
+ */
+class TitleFilter(words: Collection<String>) {
+    private val patterns = words.map { fold(it).trim() }.filter { it.isNotEmpty() }.distinct()
+        .map { Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(it) + "(?![\\p{L}\\p{N}])") }
+
+    fun isEmpty(): Boolean = patterns.isEmpty()
+
+    fun blocks(title: String): Boolean {
+        if (patterns.isEmpty()) return false
+        val t = fold(title)
+        return patterns.any { it.containsMatchIn(t) }
+    }
+
+    private companion object {
+        val MARKS = Regex("\\p{M}+")
+        fun fold(s: String): String =
+            MARKS.replace(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD), "").lowercase()
+    }
 }
 
 /**

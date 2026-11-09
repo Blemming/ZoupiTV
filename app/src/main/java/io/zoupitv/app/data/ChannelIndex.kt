@@ -61,14 +61,18 @@ class ChannelIndex(private val dir: File) {
         val thumbnailUrl: String?,
         val durationSeconds: Long,
         /** The whitelisted source this came from (drives profile visibility). */
-        val sourceId: String
+        val sourceId: String,
+        val viewCount: Long = 0,
+        val uploadDateMillis: Long = 0
     ) {
         fun toVideo(): Video = Video(
             url = "https://www.youtube.com/watch?v=$videoId",
             title = title,
             channelName = channelName,
             thumbnailUrl = thumbnailUrl,
-            durationSeconds = durationSeconds
+            durationSeconds = durationSeconds,
+            viewCount = viewCount,
+            uploadDateMillis = uploadDateMillis
         )
     }
 
@@ -113,6 +117,8 @@ class ChannelIndex(private val dir: File) {
                 put("c", v.channelName)
                 v.thumbnailUrl?.let { put("th", it) }
                 put("d", v.durationSeconds)
+                put("vc", v.viewCount)
+                put("ud", v.uploadDateMillis)
             })
         }
         sourceFile(sourceId).writeText(arr.toString())
@@ -306,7 +312,9 @@ class ChannelIndex(private val dir: File) {
                     channelName = o.optString("c"),
                     thumbnailUrl = o.optString("th").ifEmpty { null },
                     durationSeconds = o.optLong("d", 0),
-                    sourceId = sourceId
+                    sourceId = sourceId,
+                    viewCount = o.optLong("vc", 0),
+                    uploadDateMillis = o.optLong("ud", 0)
                 )
             }
         }.getOrDefault(emptyList())

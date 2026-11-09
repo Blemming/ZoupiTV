@@ -543,6 +543,16 @@ internal fun VideoTile(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
                     color = metaColor)
+                val viewsText = item.video.viewCount.takeIf { it > 0 }
+                    ?.let { "${formatCount(it)} views" }
+                val dateText = formatRelativeDate(item.video.uploadDateMillis)
+                val metaText = listOfNotNull(viewsText, dateText).joinToString(" · ")
+                if (metaText.isNotEmpty()) {
+                    Text(metaText, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = metaColor)
+                }
             }
         }
     }

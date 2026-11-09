@@ -201,7 +201,9 @@ class IndexCrawler(
         channelName = channelName,
         thumbnailUrl = thumbnailUrl,
         durationSeconds = durationSeconds,
-        sourceId = sourceId
+        sourceId = sourceId,
+        viewCount = viewCount,
+        uploadDateMillis = uploadDateMillis
     )
 
     companion object {

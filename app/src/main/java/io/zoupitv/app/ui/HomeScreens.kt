@@ -9,10 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
@@ -87,108 +83,6 @@ private fun KeepWatchingRow(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun ChannelGrid(
-    channels: List<Source>,
-    newBadges: Set<String> = emptySet(),
-    keepWatching: List<VideoItem> = emptyList(),
-    onPlay: (VideoItem) -> Unit = {},
-    onDismissKeepWatching: (VideoItem) -> Unit = {},
-    onOpen: (Source) -> Unit,
-    onSurprise: () -> Unit,
-    onOpenWatchlist: () -> Unit,
-    hasNetworkCatalogs: Boolean = false,
-    onOpenNetworkCatalogs: () -> Unit = {},
-    podcasts: List<PodcastFeed> = emptyList(),
-    onOpenPodcast: (PodcastFeed) -> Unit = {},
-    hasWatchLater: Boolean = false,
-    onOpenWatchLater: () -> Unit = {},
-    hasQueue: Boolean = false,
-    onOpenQueue: () -> Unit = {},
-    hasDownloads: Boolean = false,
-    onOpenDownloads: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
-    activeProfile: io.zoupitv.app.data.Profile? = null,
-    onSwitchProfile: (() -> Unit)? = null,
-    onSearch: (String) -> Unit = {}
-) {
-    if (channels.isEmpty() && !hasNetworkCatalogs && podcasts.isEmpty()) {
-        EmptyHome(onOpenSettings)
-        return
-    }
-    val podcastCovers = rememberPodcastCovers(podcasts)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = ChannelGridMinWidth),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        // Room for the focus glow on edge tiles.
-        contentPadding = PaddingValues(8.dp)
-    ) {
-        // Branding + settings scroll away like everything else — content is king.
-        item(key = "app-header", span = { GridItemSpan(maxLineSpan) }) {
-            HomeHeader(onOpenSettings, activeProfile, onSwitchProfile, onSearch)
-        }
-        // Keep-watching scrolls away with the rest — not sticky.
-        if (keepWatching.isNotEmpty()) {
-            item(key = "kw-title", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Keep watching",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                )
-            }
-            item(key = "kw-row", span = { GridItemSpan(maxLineSpan) }) {
-                KeepWatchingRow(keepWatching, onPlay = onPlay, onDismiss = onDismissKeepWatching)
-            }
-        }
-        // First tile: Surprise — same size and shape as a channel tile.
-        item(key = "surprise-tile") {
-            SurpriseTile(onClick = onSurprise)
-        }
-        // The lined-up videos, only while there are any — an empty queue tile
-        // would just be a dead end for the kid.
-        if (hasQueue) {
-            item(key = "queue-tile") {
-                QueueTile(onClick = onOpenQueue)
-            }
-        }
-        // Second tile: the kid's hearted videos.
-        item(key = "watchlist-tile") {
-            WatchlistTile(onClick = onOpenWatchlist)
-        }
-        if (hasNetworkCatalogs) {
-            item(key = "network-catalogs-tile") {
-                NetworkCatalogsTile(onClick = onOpenNetworkCatalogs)
-            }
-        }
-        // Watch later earns its tile only once something is in it — an empty
-        // shelf is a dead end for the kid, same reasoning as the queue tile.
-        if (hasWatchLater) {
-            item(key = "watch-later-tile") {
-                WatchLaterTile(onClick = onOpenWatchLater)
-            }
-        }
-        // The offline shelf appears once the first download lands.
-        if (hasDownloads) {
-            item(key = "downloads-tile") {
-                SpecialTile(
-                    emoji = "⬇️",
-                    label = "Downloads",
-                    circleColor = DownloadsTileTeal,
-                    onClick = onOpenDownloads
-                )
-            }
-        }
-        items(channels, key = { it.id }) { channel ->
-            ChannelTile(channel, isNew = channel.id in newBadges, onOpen = onOpen)
-        }
-        items(podcasts, key = { "podcast-" + it.id }) { feed ->
-            PodcastTile(feed, podcastCovers[feed.id], onClick = { onOpenPodcast(feed) })
         }
     }
 }
@@ -426,14 +320,21 @@ private fun HomeHeader(
 }
 
 /**
- * The ten-foot home: a vertical stack of horizontal rows — Keep watching,
- * Channels (most-watched first), Explore — with the focused tile pinned near
- * the left edge of its row. The row structure plus the pivot scroll specs is
- * what gives streaming apps their steady, predictable D-pad motion.
+ * The shared home layout: a vertical stack of horizontal rows — Keep
+ * watching, Network shares, Podcasts, Explore (a real video feed), Library,
+ * and Channels last — used by both TV and phone so a repaint of one never
+ * drifts from the other. On TV ([isTv]) the focused tile is pinned near the
+ * left edge of its row and launch focus auto-places on the top-most row —
+ * the pivot scroll specs plus that placement are what give streaming apps
+ * their steady, predictable D-pad motion. On phone the rows are the same
+ * sections, touch-scrolled, with no auto-focus (grabbing keyboard focus on
+ * load would draw a stray highlight ring with nothing to justify it on a
+ * touchscreen) and wrapped in pull-to-refresh by the caller instead.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun TvHomeRows(
+internal fun HomeRows(
+    isTv: Boolean,
     channels: List<Source>,
     explore: List<VideoItem>,
     onShuffle: () -> Unit,
@@ -452,6 +353,12 @@ internal fun TvHomeRows(
     onOpenWatchLater: () -> Unit = {},
     hasQueue: Boolean = false,
     onOpenQueue: () -> Unit = {},
+    // Phone-only extras folded into the Library row — TV has no "go to a
+    // dedicated random-grid page" affordance (Explore's inline Shuffle
+    // already covers that) and no on-device downloads.
+    onSurprise: (() -> Unit)? = null,
+    hasDownloads: Boolean = false,
+    onOpenDownloads: () -> Unit = {},
     onOpenSettings: () -> Unit,
     activeProfile: io.zoupitv.app.data.Profile? = null,
     onSwitchProfile: (() -> Unit)? = null,
@@ -469,7 +376,8 @@ internal fun TvHomeRows(
     // Launch focus goes to the top-most row. The list scrolls to keep focus in
     // view, so a requester on a lower row (Channels sits last) opened the app
     // at the bottom. Explore fills in after the first frame; until it does,
-    // its Shuffle button stands in so focus never lands below it.
+    // its Shuffle button stands in so focus never lands below it. TV only —
+    // touch has no notion of keyboard focus to place.
     val firstRow = when {
         hasNetworkCatalogs -> HomeFirstRow.NETWORK // NetworkHomeRow places its own focus
         keepWatching.isNotEmpty() -> HomeFirstRow.KEEP_WATCHING
@@ -479,21 +387,21 @@ internal fun TvHomeRows(
         else -> HomeFirstRow.LIBRARY
     }
     var focusPlaced by remember { mutableStateOf(false) }
-    LaunchedEffect(firstRow) {
-        if (focusPlaced || firstRow == HomeFirstRow.NETWORK) return@LaunchedEffect
+    LaunchedEffect(firstRow, isTv) {
+        if (!isTv || focusPlaced || firstRow == HomeFirstRow.NETWORK) return@LaunchedEffect
         withFrameNanos { }
         val requester = if (firstRow == HomeFirstRow.SHUFFLE) shuffleFocus else firstTileFocus
         focusPlaced = runCatching { requester.requestFocus(); true }.getOrDefault(false)
         listState.scrollToItem(0)
     }
-    // Both Shuffle buttons return to the top with focus on the upper one: the
-    // new feed starts there, and focus left on the bottom button would drag the
-    // list straight back down on the next D-pad press.
+    // Both Shuffle buttons return to the top; on TV, focus lands on the upper
+    // one so the new feed starts there (left on the bottom button, the next
+    // D-pad press would drag the list straight back down).
     val shuffleToTop: () -> Unit = {
         onShuffle()
         scope.launch {
             listState.scrollToItem(0)
-            runCatching { shuffleFocus.requestFocus() }
+            if (isTv) runCatching { shuffleFocus.requestFocus() }
         }
     }
 
@@ -510,12 +418,10 @@ internal fun TvHomeRows(
             item(key = "kw") {
                 Column {
                     TvRowTitle("Keep watching")
-                    CompositionLocalProvider(
-                        androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
-                    ) {
+                    RowPivotScope(isTv) {
                         KeepWatchingRow(
                             keepWatching, onPlay = onPlay, onDismiss = onDismissKeepWatching,
-                            firstFocus = firstTileFocus.takeIf { firstRow == HomeFirstRow.KEEP_WATCHING }
+                            firstFocus = firstTileFocus.takeIf { isTv && firstRow == HomeFirstRow.KEEP_WATCHING }
                         )
                     }
                 }
@@ -525,10 +431,8 @@ internal fun TvHomeRows(
         if (hasNetworkCatalogs) item(key = "network-contents") {
             Column {
                 TvRowTitle("Network shares")
-                CompositionLocalProvider(
-                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
-                ) {
-                    NetworkHomeRow(activeProfile?.id, firstTileFocus, onOpenNetworkFolder)
+                RowPivotScope(isTv) {
+                    NetworkHomeRow(activeProfile?.id, firstTileFocus.takeIf { isTv }, onOpenNetworkFolder)
                 }
             }
         }
@@ -536,9 +440,7 @@ internal fun TvHomeRows(
         if (podcasts.isNotEmpty()) item(key = "podcasts") {
             Column {
                 TvRowTitle("Podcasts")
-                CompositionLocalProvider(
-                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
-                ) {
+                RowPivotScope(isTv) {
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
@@ -547,7 +449,7 @@ internal fun TvHomeRows(
                         items(podcasts.size, key = { podcasts[it].id }) { i ->
                             PodcastTile(
                                 podcasts[i], podcastCovers[podcasts[i].id],
-                                modifier = (if (i == 0 && firstRow == HomeFirstRow.PODCASTS) Modifier.focusRequester(firstTileFocus)
+                                modifier = (if (isTv && i == 0 && firstRow == HomeFirstRow.PODCASTS) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp),
                                 onClick = { onOpenPodcast(podcasts[i]) }
                             )
@@ -586,7 +488,7 @@ internal fun TvHomeRows(
                             Box(Modifier.weight(1f)) {
                                 VideoTile(
                                     item,
-                                    firstTileFocus.takeIf { rowIndex == 0 && i == 0 && firstRow == HomeFirstRow.EXPLORE },
+                                    firstTileFocus.takeIf { isTv && rowIndex == 0 && i == 0 && firstRow == HomeFirstRow.EXPLORE },
                                     onPlay, null, emptySet(), emptySet(), false
                                 )
                             }
@@ -607,25 +509,29 @@ internal fun TvHomeRows(
         item(key = "library") {
             Column {
                 TvRowTitle("Library")
-                CompositionLocalProvider(
-                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
-                ) {
+                RowPivotScope(isTv) {
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                     ) {
+                        // Phone-only: same tile as the old mixed grid's first cell.
+                        if (onSurprise != null) {
+                            item(key = "surprise") {
+                                SurpriseTile(Modifier.width(150.dp), onSurprise)
+                            }
+                        }
                         // Lined-up videos lead the row while any exist.
                         if (hasQueue) {
                             item(key = "queue") {
                                 QueueTile(
-                                    (if (firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
+                                    (if (isTv && onSurprise == null && firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
                                     else Modifier).width(150.dp), onOpenQueue
                                 )
                             }
                         }
                         item(key = "watchlist") {
                             WatchlistTile(
-                                (if (!hasQueue && firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
+                                (if (isTv && onSurprise == null && !hasQueue && firstRow == HomeFirstRow.LIBRARY) Modifier.focusRequester(firstTileFocus)
                                 else Modifier).width(150.dp), onOpenWatchlist
                             )
                         }
@@ -639,6 +545,18 @@ internal fun TvHomeRows(
                                 WatchLaterTile(Modifier.width(150.dp), onOpenWatchLater)
                             }
                         }
+                        // Phone-only: the offline shelf, once the first download lands.
+                        if (hasDownloads) {
+                            item(key = "downloads") {
+                                SpecialTile(
+                                    emoji = "⬇️",
+                                    label = "Downloads",
+                                    circleColor = DownloadsTileTeal,
+                                    modifier = Modifier.width(150.dp),
+                                    onClick = onOpenDownloads
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -646,9 +564,7 @@ internal fun TvHomeRows(
         if (channels.isNotEmpty()) item(key = "channels") {
             Column {
                 TvRowTitle("Channels")
-                CompositionLocalProvider(
-                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot
-                ) {
+                RowPivotScope(isTv) {
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
@@ -667,6 +583,19 @@ internal fun TvHomeRows(
             }
         }
     }
+}
+
+/** TV's D-pad pivot spec, scoped to one row — a no-op wrapper on phone, where
+ *  touch scrolling never consults [androidx.compose.foundation.gestures.LocalBringIntoViewSpec]. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RowPivotScope(isTv: Boolean, content: @Composable () -> Unit) {
+    if (isTv) {
+        CompositionLocalProvider(
+            androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvRowPivot,
+            content = content
+        )
+    } else content()
 }
 
 private enum class HomeFirstRow { NETWORK, KEEP_WATCHING, PODCASTS, EXPLORE, SHUFFLE, LIBRARY }

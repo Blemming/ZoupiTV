@@ -141,11 +141,14 @@ fun ZoupiTVScreen(
                     Text("Something went wrong — tell a parent!\n\n${state.error}")
                 }
                 state.screen is Screen.Home -> {
-                    // TV gets the ten-foot layout: horizontal rows under a pinned
-                    // focus, like every streaming app's browse screen. No touch, so
-                    // no pull-to-refresh either (auto + poll refresh cover it).
-                    if (isTv) {
-                        TvHomeRows(
+                    // Same row-sectioned layout on both platforms now (see
+                    // HomeRows) — TV gets the ten-foot pinned-focus D-pad
+                    // behavior, phone gets touch scrolling plus pull-to-refresh
+                    // (no touch on TV, so no pull-to-refresh there either; auto
+                    // + poll refresh cover it).
+                    val homeRows = @Composable {
+                        HomeRows(
+                            isTv = isTv,
                             channels = state.channels,
                             explore = state.explore,
                             onShuffle = vm::shuffleExplore,
@@ -164,41 +167,24 @@ fun ZoupiTVScreen(
                             onOpenWatchLater = vm::openWatchLater,
                             hasQueue = state.queued.isNotEmpty(),
                             onOpenQueue = vm::openQueue,
+                            onSurprise = if (isTv) null else { { vm.surpriseMe() } },
+                            hasDownloads = !isTv && state.downloaded.isNotEmpty(),
+                            onOpenDownloads = vm::openDownloads,
                             onOpenSettings = onOpenSettings,
                             activeProfile = activeProfile,
                             onSwitchProfile = onSwitchProfile,
                             onSearch = vm::search
                         )
+                    }
+                    if (isTv) {
+                        homeRows()
                     } else {
                         PullToRefreshBox(
                             isRefreshing = state.refreshing,
                             onRefresh = { vm.refresh(userInitiated = true) },
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            ChannelGrid(
-                                state.channels,
-                                newBadges = state.newBadges,
-                                keepWatching = state.keepWatching,
-                                onPlay = onPlay,
-                                onDismissKeepWatching = vm::dismissKeepWatching,
-                                onOpen = vm::openChannel,
-                                onSurprise = vm::surpriseMe,
-                                onOpenWatchlist = vm::openWatchlist,
-                                hasNetworkCatalogs = state.hasNetworkCatalogs,
-                                onOpenNetworkCatalogs = { networkLocation = null to "" },
-                                podcasts = state.podcasts,
-                                onOpenPodcast = { podcastOpen = it.id },
-                                hasWatchLater = state.watchLater.isNotEmpty(),
-                                onOpenWatchLater = vm::openWatchLater,
-                                hasQueue = state.queued.isNotEmpty(),
-                                onOpenQueue = vm::openQueue,
-                                hasDownloads = state.downloaded.isNotEmpty(),
-                                onOpenDownloads = vm::openDownloads,
-                                onOpenSettings = onOpenSettings,
-                                activeProfile = activeProfile,
-                                onSwitchProfile = onSwitchProfile,
-                                onSearch = vm::search
-                            )
+                            homeRows()
                         }
                     }
                 }

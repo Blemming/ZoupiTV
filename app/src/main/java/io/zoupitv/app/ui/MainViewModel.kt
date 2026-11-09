@@ -72,14 +72,19 @@ class MainViewModel(
     /** This kid's "hide videos shorter than" rule, in seconds; 0 = no rule. */
     private var minVideoSeconds: Long = 0
 
+    /** The family's blocked-words rule. */
+    private var titleFilter = io.zoupitv.app.data.TitleFilter(emptyList())
+
     /**
-     * The length rule, checked wherever [blockedVideoIds] is: a too-short video
-     * is hidden outright, not held for review, so it never counts as
-     * "waiting on screening" either. Unknown durations (0) pass — a live
-     * stream or a cache row from before durations were stored is not a clip.
+     * The length and blocked-words rules, checked wherever [blockedVideoIds]
+     * is: a matching video is hidden outright, not held for review, so it
+     * never counts as "waiting on screening" either. Unknown durations (0)
+     * pass the length rule — a live stream or a cache row from before
+     * durations were stored is not a clip.
      */
-    private fun tooShort(v: Video): Boolean =
-        minVideoSeconds > 0 && v.durationSeconds in 1 until minVideoSeconds
+    private fun hiddenByRule(v: Video): Boolean =
+        (minVideoSeconds > 0 && v.durationSeconds in 1 until minVideoSeconds) ||
+            titleFilter.blocks(v.title)
     /** Channels that exist in the family config but belong to other kids —
      *  used to keep their downloads off this kid's offline shelf. */
     private var hiddenChannelNames: Set<String> = emptySet()
@@ -375,7 +380,7 @@ class MainViewModel(
         // band) — the first screening window should be the results a kid
         // actually searched for, not whatever source iterated first.
         searchMatches = hits.map { it.toVideo() }.distinctBy { it.url }
-            .filter { it.videoId !in blockedVideoIds && !tooShort(it) }
+            .filter { it.videoId !in blockedVideoIds && !hiddenByRule(it) }
             .sortedBy { v -> if (terms.all { it in v.title.lowercase() }) 0 else 1 }
         searchWindow = 0
         searchSent = 0
@@ -474,7 +479,7 @@ class MainViewModel(
     private fun keepWatchingRow(): List<VideoItem> =
         sources.flatMap { videoCache.load(it.id) }
             .distinctBy { it.url }
-            .filter { it.videoId !in blockedVideoIds && !tooShort(it) }
+            .filter { it.videoId !in blockedVideoIds && !hiddenByRule(it) }
             .filter { screener?.isVisible(it) != false }
             .mapNotNull { video ->
                 history.progress(video.url)
@@ -503,7 +508,7 @@ class MainViewModel(
         channels.filter { source ->
             val cached = videoCache.load(source.id)
             cached.isEmpty() || cached.any { v ->
-                v.videoId !in blockedVideoIds && !tooShort(v) && screener?.isVisible(v) != false
+                v.videoId !in blockedVideoIds && !hiddenByRule(v) && screener?.isVisible(v) != false
             }
         }
 
@@ -591,6 +596,7 @@ class MainViewModel(
                 blockedVideoIds = list.blockedVideoIds +
                     list.blockedFor.filterValues { activeProfileId in it }.keys
                 minVideoSeconds = (list.limitsFor(activeProfileId).minVideoMinutes ?: 0) * 60L
+                titleFilter = io.zoupitv.app.data.TitleFilter(list.blockedWords)
                 screener?.config = list.ai
                 screener?.profiles = list.profiles
                 screener?.activeProfileId = activeProfileId
@@ -770,7 +776,7 @@ class MainViewModel(
     /** Raw videos on the current screen hidden by the screener (no verdict yet or held for review). */
     private fun heldByScreening(): Int = rawVideos.count { v ->
         !io.zoupitv.app.data.SmbPaths.isNetwork(v.url) && !io.zoupitv.app.data.PodcastPaths.isPodcast(v.url) &&
-            v.videoId !in blockedVideoIds && !tooShort(v) && screener?.isVisible(v) == false
+            v.videoId !in blockedVideoIds && !hiddenByRule(v) && screener?.isVisible(v) == false
     }
 
     /**
@@ -852,7 +858,7 @@ class MainViewModel(
 
     private fun annotated(includeFinished: Boolean, videos: List<Video> = rawVideos): List<VideoItem> =
         videos.mapNotNull { video ->
-            if (video.videoId in blockedVideoIds || tooShort(video)) return@mapNotNull null
+            if (video.videoId in blockedVideoIds || hiddenByRule(video)) return@mapNotNull null
             if (io.zoupitv.app.data.SmbPaths.isNetwork(video.url)) {
                 val catalogId = runCatching { io.zoupitv.app.data.SmbPaths.parse(video.url).first }.getOrNull()
                 if (catalogId !in _state.value.networkTimePercents) return@mapNotNull null

@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun NetworkHomeRow(
-    profileId: String?, firstFocus: FocusRequester,
+    profileId: String?, firstFocus: FocusRequester?,
     onOpenFolder: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -49,7 +49,7 @@ internal fun NetworkHomeRow(
     }
     var focusPlaced by remember(profileId) { mutableStateOf(false) }
     LaunchedEffect(catalogs) {
-        if (!focusPlaced && catalogs.isNotEmpty()) {
+        if (firstFocus != null && !focusPlaced && catalogs.isNotEmpty()) {
             withFrameNanos { }
             focusPlaced = runCatching { firstFocus.requestFocus(); true }.getOrDefault(false)
         }
@@ -63,7 +63,7 @@ internal fun NetworkHomeRow(
             ArtworkTile(
                 title = catalog.name, thumbnail = covers[catalog.id], fallback = "📁",
                 source = SourceBadge.FOLDER, timePercent = catalog.timePercent,
-                modifier = (if (catalog == catalogs.first()) Modifier.focusRequester(firstFocus) else Modifier).width(150.dp),
+                modifier = (if (firstFocus != null && catalog == catalogs.first()) Modifier.focusRequester(firstFocus) else Modifier).width(150.dp),
                 onClick = { onOpenFolder(catalog.id, "") }
             )
         }
