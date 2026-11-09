@@ -84,10 +84,18 @@ never reads it — leave it alone so upstream merges stay clean.
 1. Bump **both** `versionCode` and `versionName` in `app/build.gradle.kts`. A
    device only offers an update when `versionCode` is strictly higher than the
    installed one — forgetting this silently ships nothing.
-2. Commit, then run `tools/publish-lan.sh`. It builds `assembleRelease`,
-   refuses to publish if the signing cert isn't the release key or the
-   versionCode doesn't beat the live feed, uploads `zoupitv-<code>.apk`, and
-   only then atomically replaces `version.json`. It keeps the last 3 APKs.
+2. Commit on `main`. The post-commit hook (`tools/git-hooks/post-commit`;
+   install once per clone with `tools/git-hooks/install.sh`) sees the
+   committed versionCode beat the live feed and runs `tools/publish-lan.sh`
+   (~1.5 min, in the foreground). Ordinary commits skip it instantly. It
+   also skips — saying why — when off the LAN or when the working tree has
+   uncommitted changes (the build uses the working tree, not the commit).
+   Opt out per commit with `ZOUPITV_NO_PUBLISH=1`; publish from another
+   branch with `git config zoupitv.publishBranch <branch>`; or run
+   `tools/publish-lan.sh` by hand. The script refuses a non-release signing
+   cert or a non-increasing versionCode, uploads `zoupitv-<code>.apk`,
+   verifies it downloads from the advertised URL, and only then atomically
+   replaces `version.json`. It keeps the last 3 APKs.
 3. On the TV, open Settings (the gear shows a dot) and press OK to install;
    Android shows its install confirmation. Installs aren't silent.
 

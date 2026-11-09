@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Auto-publish to the home-LAN update feed when a commit bumps versionCode.
+#
+# Install (once per clone):  tools/git-hooks/install.sh
+# Skip for one commit:       ZOUPITV_NO_PUBLISH=1 git commit ...
+# Publish from another branch: git config zoupitv.publishBranch <branch>
+#
+# Ordinary commits cost one file read and one LAN request; the ~1.5 min
+# release build + upload (tools/publish-lan.sh) only runs when the committed
+# versionCode is higher than the one the feed currently serves. A post-commit
+# hook can't undo the commit, so on any doubt it skips and says why — run
+# tools/publish-lan.sh by hand to publish anyway.
+set -uo pipefail
+
+say() { echo "[zoupitv publish] $*" >&2; }
+
+[[ -n ${ZOUPITV_NO_PUBLISH:-} ]] && exit 0
+
+ROOT=$(git rev-parse --show-toplevel) || exit 0
+cd "$ROOT"
+GITDIR=$(git rev-parse --git-dir)
+
+# Rebases/cherry-picks replay commits; never publish mid-sequence.
+[[ -d $GITDIR/rebase-merge || -d $GITDIR/rebase-apply || -f $GITDIR/CHERRY_PICK_HEAD ]] && exit 0
+
+BRANCH=$(git branch --show-current)
+WANT=$(git config --get zoupitv.publishBranch || echo main)
+[[ $BRANCH == "$WANT" ]] || exit 0
+
+CODE=$(git show HEAD:app/build.gradle.kts 2>/dev/null | sed -n 's/^ *versionCode = \([0-9][0-9]*\).*/\1/p' | head -1)
+[[ -n $CODE ]] || exit 0
+
+BASE_URL=${ZOUPITV_UPDATE_BASE_URL:-http://192.168.0.51:88/zoupitv}
+if ! FEED=$(curl -fsS --max-time 3 "$BASE_URL/version.json" 2>/dev/null); then
+    # 404 = empty feed (code 0); anything else = off the LAN / server down.
+    if [[ $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BASE_URL/version.json") == 404 ]]; then
+        LIVE=0
+    else
+        say "feed $BASE_URL unreachable — not publishing versionCode $CODE."
+        exit 0
+    fi
+else
+    LIVE=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["versionCode"])' <<<"$FEED" 2>/dev/null || echo 0)
+fi
+(( CODE > LIVE )) || exit 0
+
+# The build uses the working tree, not the commit: refuse to ship anything
+# that isn't committed (partial `git add -p` commits, untracked sources).
+if ! git diff --quiet HEAD -- || [[ -n $(git ls-files --others --exclude-standard -- app gradle '*.kts' '*.toml') ]]; then
+    say "versionCode $CODE > feed $LIVE, but the working tree has uncommitted changes."
+    say "Commit or stash them, then run tools/publish-lan.sh."
+    exit 0
+fi
+
+say "versionCode $CODE > feed $LIVE on $BRANCH — building and publishing $(git rev-parse --short HEAD)…"
+if tools/publish-lan.sh; then
+    say "published versionCode $CODE."
+else
+    say "FAILED — the commit stands; fix the problem and run tools/publish-lan.sh."
+fi
+exit 0

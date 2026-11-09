@@ -73,11 +73,19 @@ print(json.dumps({"versionCode": int(code), "versionName": name,
 
 echo "Publishing ZoupiTV $NAME ($CODE) → $BASE_URL/$FILE"
 
-# 3. Upload APK, then flip the manifest atomically.
+# 3. Upload the APK, prove devices can download it at the advertised URL,
+#    and only then flip the manifest atomically.
 ssh "$HOST" "mkdir -p '$DIR' && cat > '$DIR/.$FILE.part'" < "$APK"
 ssh "$HOST" "set -e; cd '$DIR'
     echo '$SHA  .$FILE.part' | sha256sum -c --quiet
-    chmod 644 '.$FILE.part' && mv '.$FILE.part' '$FILE'
+    chmod 644 '.$FILE.part' && mv '.$FILE.part' '$FILE'"
+SERVED=$(curl -fsS "$BASE_URL/$FILE" | sha256sum | cut -d' ' -f1 || true)
+if [[ $SERVED != "$SHA" ]]; then
+    echo "Refusing to flip version.json: $BASE_URL/$FILE doesn't serve the uploaded APK." >&2
+    echo "Check ZOUPITV_UPDATE_BASE_URL matches ZOUPITV_PUBLISH_DIR on $HOST." >&2
+    exit 1
+fi
+ssh "$HOST" "set -e; cd '$DIR'
     cp '$FILE' .zoupitv.apk.part && mv .zoupitv.apk.part zoupitv.apk
     cat > .version.json.part <<'JSON'
 $MANIFEST
