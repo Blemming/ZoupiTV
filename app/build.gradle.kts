@@ -31,14 +31,23 @@ android {
         applicationId = "io.zoupitv.app"
         minSdk = 26 // adaptive icons; every realistic target device is far above this
         targetSdk = 34
-        versionCode = 37
-        versionName = "0.10.0-home.4"
+        versionCode = 38
+        versionName = "0.10.0-home.5"
 
         // Self-update manifest: JSON with versionCode/versionName/apkUrl.
+        // Served from the home LAN (static-sites nginx in tiramisu CT 101),
+        // not GitHub — the repo is private, so its raw files and release
+        // assets aren't reachable from a TV. tools/publish-lan.sh writes it.
+        // Override with ZOUPITV_UPDATE_MANIFEST_URL (local.properties or env);
+        // set it to an empty string to build with self-update disabled.
         buildConfigField(
             "String",
             "UPDATE_MANIFEST_URL",
-            "\"\""
+            "\"${
+                signingProps.getProperty("ZOUPITV_UPDATE_MANIFEST_URL")
+                    ?: System.getenv("ZOUPITV_UPDATE_MANIFEST_URL")
+                    ?: "http://192.168.0.51:88/zoupitv/version.json"
+            }\""
         )
 
         // Community channel directory — same JSON the pickwick.tv browse page

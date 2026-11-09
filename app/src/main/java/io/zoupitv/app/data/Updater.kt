@@ -16,9 +16,11 @@ object UpdateEvents {
 }
 
 /**
- * Self-update over GitHub: `version.json` in the repo names the latest build and
- * where its APK lives (a GitHub Release asset). If it's newer than this install,
- * the parent can download it and the system installer takes over.
+ * Self-update over the home LAN: the manifest at [BuildConfig.UPDATE_MANIFEST_URL]
+ * (published by `tools/publish-lan.sh` to tiramisu's static-sites nginx) names the
+ * latest build and where its APK lives. If it's newer than this install, the
+ * parent can download it and the system installer takes over. The repo-root
+ * `version.json` is upstream Pickwick's feed and is not read by this fork.
  */
 class Updater(private val context: Context) {
 

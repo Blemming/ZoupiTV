@@ -37,8 +37,11 @@ Work log: [LOGS.md](LOGS.md)
   exercises both Java APIs that failed in the official APK.
 
 ### Update feed
-- Official APK update feed disabled. The settings screen explains that this
-  fork receives locally installed updates.
+- Official Pickwick feed (repo-root `version.json`, GitHub Releases) is not
+  used. The fork self-updates from a home-LAN manifest,
+  `http://192.168.0.51:88/zoupitv/version.json` (`UPDATE_MANIFEST_URL`,
+  overridable with `ZOUPITV_UPDATE_MANIFEST_URL`), published by
+  `tools/publish-lan.sh`. See CLAUDE.md → Releasing.
 
 ### Networking
 - Pairing listener starts at port 8766, leaving the official app's 8765
@@ -82,9 +85,9 @@ ANDROID_HOME=/home/blemming/Android/Sdk ./gradlew :app:assembleRelease :app:asse
 ```
 
 Output: `app/build/outputs/apk/release/zoupitv.apk`.
-For subsequent releases, increment versionCode/versionName, build with the
-same key, verify the certificate and use `adb install -r` for an in-place
-update. No hosted update feed is configured.
+For subsequent releases, increment versionCode/versionName and run
+`tools/publish-lan.sh` (builds, verifies the certificate, publishes to the LAN
+feed). `adb install -r` remains the fallback for an in-place update.
 
 ## TV verification
 

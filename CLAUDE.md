@@ -18,8 +18,9 @@ gradlew assembleRelease
 ```
 
 APK lands at `app/build/outputs/apk/release/zoupitv.apk` (renamed in Gradle;
-keep the asset name constant so `releases/latest/download/zoupitv.apk` — the
-Downloader-code URL — never goes stale). Release builds are signed with the
+keep the name constant — the LAN feed also serves the latest build as
+`http://192.168.0.51:88/zoupitv/zoupitv.apk`, handy as a Downloader URL for a
+fresh TV). Release builds are signed with the
 **real release keystore** — `ZOUPITV_KEYSTORE` (plus `_PASSWORD`,
 `ZOUPITV_KEY_ALIAS`, `ZOUPITV_KEY_PASSWORD`) in `local.properties` or the
 environment. There is deliberately no debug-key fallback: release packaging
@@ -27,10 +28,12 @@ fails if the key is absent, because that key is the sole trust anchor for
 self-update and Android refuses in-place upgrades across a signature change.
 
 On this machine the keystore lives at
-`~/.pickwick/pickwick-release.keystore` (alias `pickwick`, password alongside
-in `pickwick-release.keystore.password.txt`). **Back both up off-machine** —
-losing them means every installed family must uninstall, which wipes their
-curation.
+`~/.local/share/tiramisu-maintenance/pickwick-signing/pickwick-home.jks`
+(alias `pickwick-home`, cert `CN=Pickwick Home`, SHA-256
+`2fef93b8…cc766f8a`); `local.properties` points at it. Every installed copy
+carries this cert. A root-only backup is on `tiramisu` under
+`/var/backups/pickwick-home-signing/`. **Keep an off-machine backup too** —
+losing the key means every install must uninstall, which wipes curation.
 
 A debug build is *debuggable*, which enables `-Xcheck:jni` and skips
 ahead-of-time compilation, leaving the Compose runtime interpreted on first
@@ -68,14 +71,28 @@ logcat for `Choreographer: Skipped N frames` and `Displayed ... +Xs` too.
 
 ## Releasing (self-update)
 
-The app polls `version.json` at the repo root of `main` (URL is baked into
-`BuildConfig.UPDATE_MANIFEST_URL`).
+Updates are served from the **home LAN**, not GitHub (the repo is private, so
+its raw files and release assets are unreachable from a TV). The app polls
+`http://192.168.0.51:88/zoupitv/version.json` — baked into
+`BuildConfig.UPDATE_MANIFEST_URL`, overridable with
+`ZOUPITV_UPDATE_MANIFEST_URL` in `local.properties`/env (empty = disabled).
+It's static files in `/var/www/html/zoupitv` on tiramisu CT 101
+(`ssh tiramisu-networking`), served by the `static-sites` nginx container on
+port 88. The repo-root `version.json` is upstream Pickwick's feed; this fork
+never reads it — leave it alone so upstream merges stay clean.
 
 1. Bump **both** `versionCode` and `versionName` in `app/build.gradle.kts`. A
    device only offers an update when `versionCode` is strictly higher than the
    installed one — forgetting this silently ships nothing.
-2. `gradlew assembleRelease`, attach the APK to a GitHub Release tagged `vX.Y.Z`.
-3. Update `version.json` to point at that asset.
+2. Commit, then run `tools/publish-lan.sh`. It builds `assembleRelease`,
+   refuses to publish if the signing cert isn't the release key or the
+   versionCode doesn't beat the live feed, uploads `zoupitv-<code>.apk`, and
+   only then atomically replaces `version.json`. It keeps the last 3 APKs.
+3. On the TV, open Settings (the gear shows a dot) and press OK to install;
+   Android shows its install confirmation. Installs aren't silent.
+
+Only a build that already has the URL baked in can self-update; an older
+install (empty URL) needs one `adb install -r` of a current build first.
 
 Always publish the release APK. Self-updating a family's TV onto a debug build
 would hand them the 10-second cold start.
