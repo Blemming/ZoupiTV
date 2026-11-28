@@ -36,6 +36,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
 
+      - name: Publishing script tests
+        run: |
+          python3 tools/test_publish_config.py
+          python3 tools/test_verify_release_apk.py
+
       - name: Unit tests (non-network)
         run: >
           ./gradlew :app:testReleaseUnitTest
@@ -67,14 +72,7 @@ jobs:
           ./gradlew --no-daemon --console=plain assembleRelease
 
       - name: Verify signing certificate
-        run: |
-          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          cert=$("$apksigner" verify --print-certs app/build/outputs/apk/release/zoupitv.apk |
-            sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          test "$cert" = 2fef93b80521f561d8a544131fea30d40fbfaa16ba455b3f96fb4182cc766f8a || {
-            echo 'Refusing to publish an APK with a different signing certificate.' >&2
-            exit 1
-          }
+        run: tools/verify-release-apk.sh app/build/outputs/apk/release/zoupitv.apk
 
       - name: Prepare release assets
         id: assets

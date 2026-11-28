@@ -48,13 +48,7 @@ e = json.load(open(sys.argv[1]))["elements"][0]
 print(e["versionCode"], e["versionName"])' "$META")
 
 # 1. Signature.
-APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-GOT=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-if [[ $GOT != "$CERT_SHA256" ]]; then
-    echo "Refusing to publish: APK cert $GOT ≠ expected $CERT_SHA256." >&2
-    echo "Devices would reject this update (signature mismatch)." >&2
-    exit 1
-fi
+ZOUPITV_CERT_SHA256="$CERT_SHA256" tools/verify-release-apk.sh "$APK"
 
 # 2. Version must move forward.
 LIVE=$(curl -fsS "$BASE_URL/version.json" 2>/dev/null \

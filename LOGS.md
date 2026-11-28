@@ -154,3 +154,21 @@ handles baked-in sponsor segments within the video itself.
 - Verified the assigned code and destination on AFTVnews's independent code-info
   page, checked documentation links and `git diff --check`. No app build, version
   change, release publication or device operation was needed.
+
+
+## 2026-11-28 — Harden release certificate output parsing
+
+- Investigated the failed GitHub release certificate check. The local signed
+  APK matches the expected release fingerprint, but the workflow selected the
+  runner's newest apksigner and only parsed the exact `Signer #1` label.
+- Shared signature verification between GitHub and LAN publishers. Accept
+  numbered/SDK-range signer labels, normalize hex case/line endings and
+  deduplicate the same certificate across schemes; reject missing, different
+  or additional unexpected certificates and any apksigner verification failure.
+- Print public certificate fingerprints so an actual identity mismatch is
+  distinguishable from missing parser output. Keep the same trusted certificate.
+- Verification: six regression tests cover supported output formats and unsafe
+  cases; the real local release APK passes. Publishing configuration tests,
+  shell syntax, actionlint and diff checks pass. The failed GitHub build's
+  certificate was not retained, so the original parser failure remains an
+  inference until verification on the runner. Version stays unchanged.
