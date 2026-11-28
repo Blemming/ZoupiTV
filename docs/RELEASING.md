@@ -66,7 +66,7 @@ The code was registered with AFTVnews for the permanent APK URL above. Keep the
 asset named `zoupitv.apk` so the same code continues to work across releases;
 there is no need to register a new code for each version. The
 [code information page](https://aftv.news/6109250+) shows its destination.
-The download becomes available after the first public release is published.
+The download resolves to the latest published release.
 See [SETUP.md](SETUP.md) for installation steps.
 
 The APK built by this workflow checks:

@@ -280,7 +280,7 @@ shown with the player controls, not permanently over the video.
 ## Installing
 
 The GitHub release workflow publishes the same signed `zoupitv.apk` for phones
-and TVs. After the first public release, download it at:
+and TVs. Download the latest release at:
 
 **[Download ZoupiTV](https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk)**
 
@@ -288,8 +288,7 @@ In **Downloader by AFTVnews**, enter code **6109250**, or use
 **[aftv.news/6109250](https://aftv.news/6109250)**. The code points to the latest
 release APK, so it stays the same for future releases.
 
-Until the first release has been published,
-obtain the APK from the maintainer or build it yourself
+For a private build, obtain the APK from its maintainer or build it yourself
 (see *Building* below), then:
 
 - **Phone/tablet** — copy `zoupitv.apk` over, open it and allow the install.

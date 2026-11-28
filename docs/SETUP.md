@@ -40,10 +40,8 @@ The code points to the permanent latest-release APK address:
 https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk
 ```
 
-The address stays the same for future releases. Until that first public release,
-ask the person sharing ZoupiTV for `zoupitv.apk` or a reachable download link.
-The code is registered, but it will not download an APK until that first release
-is published. Both the code and full address stay the same for future releases.
+Both the code and full address download the latest published release and stay
+the same for future releases.
 See [publishing a release](RELEASING.md) for maintainer instructions.
 
 For a private LAN deployment, ask its maintainer for the local APK address;

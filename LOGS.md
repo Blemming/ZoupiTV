@@ -184,3 +184,16 @@ handles baked-in sponsor segments within the video itself.
 - Added scheme-prefixed labels (including V3/V3.1) to the shared verifier and
   regression tests, retaining rejection of any unexpected certificate. Verified
   the real APK with both tool versions before retrying the public release.
+
+
+### First public release published successfully
+
+- GitHub run `46189384237` passed the script tests, Android unit tests, signed
+  build and corrected certificate check, then published `v0.10.0-home.5` from
+  commit `d1090ce` with APK, manifest, checksum and matching source archive.
+- Verified the stable public manifest reports code 38 and a tag-specific APK URL;
+  the stable APK download returns HTTP 200. Downloader code **6109250** now has a
+  live target. Removed first-release-pending warnings from current setup docs.
+- Version remains 0.10.0-home.5 (38). No LAN feed, installed device, pairing or
+  curation was changed; existing LAN-only installs still need a transition build
+  or an in-place installation of the GitHub APK to switch update feeds.

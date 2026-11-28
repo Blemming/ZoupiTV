@@ -9,8 +9,7 @@ APKSIGNER=$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -1)
 EXPECTED=${ZOUPITV_CERT_SHA256:-2fef93b80521f561d8a544131fea30d40fbfaa16ba455b3f96fb4182cc766f8a}
 
 # apksigner labels signers by number, SDK range, or scheme (build-tools 37+).
-# Multiple scheme
-# entries may repeat the same certificate; every reported signer must be trusted.
+# Multiple scheme entries may repeat a certificate; every signer must be trusted.
 OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
 # Verification prints public certificate metadata only; retain it for diagnostics.
 printf '%s\n' "$OUTPUT"

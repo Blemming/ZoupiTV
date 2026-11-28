@@ -55,8 +55,9 @@ Work log: [LOGS.md](LOGS.md)
   `zoupitv.apk`, `version.json`, a checksum and matching source archive together;
   the repository must be public. It never runs on ordinary pushes or bumps the
   version. Both publishers share certificate verification that accepts numbered,
-  SDK-range and scheme-prefixed signer labels, deduplicates the same certificate across schemes,
-  and rejects unexpected signer certificates. See [GitHub release instructions](docs/RELEASING.md).
+  SDK-range and scheme-prefixed signer labels, deduplicates the same certificate
+  across schemes, and rejects unexpected signer certificates. See
+  [GitHub release instructions](docs/RELEASING.md).
 
 ### Networking
 - Pairing listener starts at port 8766, leaving the official app's 8765
