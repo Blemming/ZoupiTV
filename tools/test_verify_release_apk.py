@@ -31,13 +31,18 @@ class VerifyReleaseApkTest(unittest.TestCase):
         line = f'Signer (minSdkVersion=28, maxSdkVersion=2147483647) certificate SHA-256 digest: {EXPECTED}\n'
         self.assertEqual(self.verify(line + line).returncode, 0)
 
+    def test_build_tools_37_scheme_labels(self):
+        for label in ['V2 Signer:', 'V3 Signer:', 'V3.1 Signer (minSdkVersion=33):']:
+            with self.subTest(label=label):
+                self.assertEqual(self.verify(f'{label} certificate SHA-256 digest: {EXPECTED}\n').returncode, 0)
+
     def test_uppercase_digest_and_windows_line_ending(self):
         self.assertEqual(self.verify(f'Signer #1 certificate SHA-256 digest: {EXPECTED.upper()}\r\n').returncode, 0)
 
     def test_wrong_or_additional_signer_is_rejected(self):
         trusted = f'Signer #1 certificate SHA-256 digest: {EXPECTED}\n'
         wrong = f'Signer #2 certificate SHA-256 digest: {"a" * 64}\n'
-        for text in [wrong, trusted + wrong]:
+        for text in [wrong, trusted + wrong, f'V2 Signer: certificate SHA-256 digest: {"a" * 64}\n']:
             with self.subTest(text=text):
                 self.assertNotEqual(self.verify(text).returncode, 0)
 

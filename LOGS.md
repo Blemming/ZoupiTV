@@ -172,3 +172,15 @@ handles baked-in sponsor segments within the video itself.
   shell syntax, actionlint and diff checks pass. The failed GitHub build's
   certificate was not retained, so the original parser failure remains an
   inference until verification on the runner. Version stays unchanged.
+
+
+### Confirmed cause: build-tools 37 signer labels
+
+- Reproduced locally with the official build-tools 37 apksigner: it prints
+  `V2 Signer: certificate SHA-256 digest: ...`, while build-tools 34 prints
+  `Signer #1 certificate SHA-256 digest: ...`. Both report the same trusted
+  release fingerprint. The failure was certificate-output parsing, not a
+  different release signing key.
+- Added scheme-prefixed labels (including V3/V3.1) to the shared verifier and
+  regression tests, retaining rejection of any unexpected certificate. Verified
+  the real APK with both tool versions before retrying the public release.
