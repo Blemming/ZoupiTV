@@ -74,3 +74,70 @@ handles baked-in sponsor segments within the video itself.
   devices receive the index pushed over LAN.
 - `quickFeed`: RSS fast-path for cold channels — fetches latest 15 videos in one small request
   for instant first paint; replaced by the full extractor page when it lands.
+
+
+## 2026-11-28 — ZoupiTV setup instructions
+
+- Replaced upstream Pickwick installation links and Downloader code in
+  `docs/SETUP.md` with ZoupiTV APK instructions for phones, Google/Android TV
+  and compatible Fire OS TVs. Documented the Android minimum, Vega OS exclusion
+  and lack of Fire TV device testing.
+- Explained that the current APK address and update feed are home-LAN only;
+  recipients at another house need a reachable APK link. No public download or
+  ZoupiTV Downloader code has been created.
+- Corrected README installation links and its outdated claim that self-update
+  is disabled. Added instructions to preserve data during upgrades and stop on
+  signature conflicts.
+- Verification: checked build configuration, updater, manifest and pairing UI;
+  checked Markdown relative links and `git diff --check`. Documentation only;
+  no builds, device commands, releases or version changes.
+
+
+## 2026-11-28 — Prepare manual GitHub releases
+
+- Added a manual-only `Publish release` workflow on `main`, with pinned Actions,
+  the existing non-network CI test selection and real release signing. Configured
+  the four signing secrets in GitHub Actions without exposing their values.
+- GitHub release APKs use a public GitHub manifest URL via the existing build
+  override. Local build defaults and the LAN publish hook are unchanged; no
+  version was bumped and no release was published.
+- Certificate verification, increasing version codes and unique tags guard
+  publication. APK, manifest, checksum and matching tracked source are staged
+  together in a draft before publishing the release as latest. The manifest's
+  APK URL is tied to that release tag; repo-root `version.json` is untouched.
+- Added maintainer release instructions and the permanent Downloader link to
+  setup documentation. GitHub reported the repository private during setup;
+  the owner plans to make it public, which the workflow requires.
+- Verification: actionlint passed; manifest fixtures cover first release,
+  upgrade, unchanged version, downgrade and invalid version name. Signed release
+  build and the eight CI non-network unit test classes passed; verified the APK's
+  signing certificate and generated public feed URL. No device commands ran.
+
+
+## 2026-11-28 — Keep household operations out of public source
+
+- Moved machine paths, signing/backup locations, the LAN deployment and device
+  inventory from public agent/fork documentation into ignored local operations
+  notes. Kept development rules and hardware compatibility constraints public.
+- Removed the household download address from setup docs. Public builds default
+  to the GitHub update manifest; this checkout retains its original LAN override
+  in ignored `local.properties`.
+- LAN publisher and post-commit hook now read ignored `.publish.local.env`, with
+  explicit environment overrides preserved. Publishing requires configured host,
+  directory and base URL; an unconfigured hook skips without network access.
+- Verification: shell syntax and isolated configuration tests, signed release
+  build and the existing non-network CI tests. Checked ignored files, public
+  household-reference removal and unchanged app version. No history rewrite,
+  push, release or device commands.
+
+
+## 2026-11-28 — Authorize public repository setup push
+
+- Verified `Blemming/ZoupiTV` is public through the GitHub API. The owner
+  authorized committing and pushing the prepared setup, release workflow and
+  private operations cleanup to `main`.
+- Version remains 0.10.0-home.5 (38). GitHub releases remain manually triggered;
+  no tag trigger, release run or TV migration is included in this push.
+- Skip the local LAN publish hook with `ZOUPITV_NO_PUBLISH=1` for this setup
+  commit. Prior build/test checks passed; check the final staged diff and secret
+  scan before committing. Private operations files remain ignored.

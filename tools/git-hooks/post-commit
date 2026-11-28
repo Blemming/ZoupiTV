@@ -30,7 +30,13 @@ WANT=$(git config --get zoupitv.publishBranch || echo main)
 CODE=$(git show HEAD:app/build.gradle.kts 2>/dev/null | sed -n 's/^ *versionCode = \([0-9][0-9]*\).*/\1/p' | head -1)
 [[ -n $CODE ]] || exit 0
 
-BASE_URL=${ZOUPITV_UPDATE_BASE_URL:-http://192.168.0.51:88/zoupitv}
+# shellcheck source=/dev/null
+[[ ! -f .publish.local.env ]] || source ./.publish.local.env
+BASE_URL=${ZOUPITV_UPDATE_BASE_URL:-}
+if [[ -z $BASE_URL ]]; then
+    say "no LAN update URL configured — not publishing."
+    exit 0
+fi
 if ! FEED=$(curl -fsS --max-time 3 "$BASE_URL/version.json" 2>/dev/null); then
     # 404 = empty feed (code 0); anything else = off the LAN / server down.
     if [[ $(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$BASE_URL/version.json") == 404 ]]; then

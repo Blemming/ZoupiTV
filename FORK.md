@@ -31,6 +31,12 @@ Work log: [LOGS.md](LOGS.md)
 - In-app header replaces the teal play-triangle with the same ZoupiTV canvas
   logo and bold **"ZoupiTV"** wordmark.
 
+### Setup documentation
+- `docs/SETUP.md` describes ZoupiTV APK installation and pairing, with Google TV,
+  Android phone and Fire OS instructions. It distinguishes the home-LAN download
+  and update feed from sharing outside the home; upstream download links and
+  Downloader codes are not used for ZoupiTV. Fire TV support remains untested.
+
 ### Platform compatibility
 - Core-library desugaring with `desugar_jdk_libs_nio:2.1.5` fixes channel
   artwork and playlist parsing on Android 10. The on-device regression test
@@ -38,10 +44,15 @@ Work log: [LOGS.md](LOGS.md)
 
 ### Update feed
 - Official Pickwick feed (repo-root `version.json`, GitHub Releases) is not
-  used. The fork self-updates from a home-LAN manifest,
-  `http://192.168.0.51:88/zoupitv/version.json` (`UPDATE_MANIFEST_URL`,
-  overridable with `ZOUPITV_UPDATE_MANIFEST_URL`), published by
-  `tools/publish-lan.sh`. See CLAUDE.md → Releasing.
+  used. The fork defaults to its own GitHub release manifest and supports a
+  configurable LAN manifest through `ZOUPITV_UPDATE_MANIFEST_URL`. The LAN feed
+  is published by `tools/publish-lan.sh`; deployment addresses are kept in ignored
+  local configuration. See AGENTS.md → Releasing.
+- The manually triggered `Publish release` GitHub workflow uses the public
+  GitHub update feed and the same signing certificate as LAN releases. It publishes
+  `zoupitv.apk`, `version.json`, a checksum and matching source archive together;
+  the repository must be public. It never runs on ordinary pushes or bumps the
+  version. See [GitHub release instructions](docs/RELEASING.md).
 
 ### Networking
 - Pairing listener starts at port 8766, leaving the official app's 8765
@@ -69,19 +80,22 @@ Work log: [LOGS.md](LOGS.md)
   `MutableInteractionSource` to suppress the default Compose focus overlay
   behind the title.
 
+### Private operations configuration
+- Device inventory, deployment addresses and signing/backup locations are kept
+  in ignored `OPERATIONS.local.md`, with executable LAN settings in ignored
+  `.publish.local.env`. Public scripts require explicit deployment configuration;
+  the local checkout preserves its existing feed through `local.properties`.
+
 ## Build and update
 
-Release signing material lives outside the repository at
-`/home/blemming/.local/share/tiramisu-maintenance/pickwick-signing/`.
-The ignored, mode-0600 `local.properties` contains the SDK path and signing
-configuration (`ZOUPITV_KEYSTORE`, `ZOUPITV_KEYSTORE_PASSWORD`,
-`ZOUPITV_KEY_ALIAS`, `ZOUPITV_KEY_PASSWORD`). Keep the keystore and its private signing properties together;
-future updates require the same key. A private root-only backup is stored on
-`tiramisu` under `/var/backups/pickwick-home-signing/`; its exact archive path
-is recorded in the local signing directory. Never commit either file.
+Release signing material lives outside the repository. The ignored
+`local.properties` contains SDK and signing configuration (`ZOUPITV_KEYSTORE`,
+`ZOUPITV_KEYSTORE_PASSWORD`, `ZOUPITV_KEY_ALIAS`, `ZOUPITV_KEY_PASSWORD`).
+Future updates require the same key; keep an off-machine backup. Machine-specific
+signing and backup locations belong in ignored `OPERATIONS.local.md`.
 
 ```sh
-ANDROID_HOME=/home/blemming/Android/Sdk ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest
+ANDROID_HOME=$HOME/Android/Sdk ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest
 ```
 
 Output: `app/build/outputs/apk/release/zoupitv.apk`.
@@ -91,12 +105,15 @@ feed). `adb install -r` remains the fallback for an in-place update.
 
 ## TV verification
 
-Target: `192.168.0.236:5555` (SmartTV 4K FFM / Android 10).
+Use an Android 10 device to exercise the desugaring regression. Select the
+intended target from `adb devices -l`; household device addresses and installed
+versions belong in ignored `OPERATIONS.local.md`.
 
-Install the signed main APK and its release Android-test APK, then run:
+After the owner's approval, install the signed main APK and its release
+Android-test APK, then run (replace `<serial>` with that device's serial):
 
 ```sh
-adb -s 192.168.0.236:5555 shell am instrument -w \
+adb -s <serial> shell am instrument -w \
   -e class io.zoupitv.app.JavaLibraryCompatibilityTest \
   io.zoupitv.app.test/androidx.test.runner.AndroidJUnitRunner
 ```

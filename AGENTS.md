@@ -33,8 +33,8 @@ device command as production.
 6. **Secrets never enter the repo, logs or chat**: `local.properties`
    (signing config), keystores (`*.jks`, `*.keystore`), `.env` files, the AI API
    key, SMB credentials. Read them only to pass them along, never echo them.
-7. **Don't edit the live update feed by hand** (`/var/www/html/zoupitv` on
-   tiramisu). Only `tools/publish-lan.sh` writes it.
+7. **Don't edit the live LAN update feed by hand.** Only `tools/publish-lan.sh`
+   writes it; deployment locations belong in ignored local configuration.
 8. **Leave the repo-root `version.json` alone** — it's upstream's feed, unused
    here, and editing it makes upstream merges conflict.
 9. Don't push, merge or rewrite history unless asked. Never force-push `main`.
@@ -53,18 +53,21 @@ device command as production.
 | `docs/` | User docs (`SETUP.md`, `PODCASTS.md`, `NETWORK_CATALOGS.md`, …) and `docs/plans/` |
 | `FORK.md` / `LOGS.md` | Fork changelog (current state) / chronological work log |
 
-Remotes: `origin` = `git@github.com:Blemming/ZoupiTV.git` (**private**),
+Remotes: `origin` = `git@github.com:Blemming/ZoupiTV.git`,
 `upstream` = `itcon-pty-au/pickwick`. Work lands on `main`.
 
-## Environment (this machine)
+## Local operations and environment
 
-- WSL2 Ubuntu. Android SDK at **`/home/blemming/Android/Sdk`** (build-tools
-  34.0.0, platform android-34, platform-tools). `local.properties` has
-  `sdk.dir`. `ANDROID_HOME` is not exported by default — set it inline:
-  `ANDROID_HOME=$HOME/Android/Sdk ./gradlew …`
-- `adb` is **not on PATH**: use `~/Android/Sdk/platform-tools/adb`.
+Read `OPERATIONS.local.md` when present before device or LAN deployment work.
+It is Git-ignored and records the local SDK setup, device inventory, deployment
+addresses and signing/backup locations. Keep those facts out of tracked files;
+AGENTS.md remains the single source of development and safety rules.
+
 - JDK 17 (`jvmTarget = "17"`). compileSdk/targetSdk 34, minSdk 26.
-- No `sdkmanager`/emulator installed; use the `android` CLI for SDK packages.
+- Configure the Android SDK with `sdk.dir` in ignored `local.properties`, or
+  `ANDROID_HOME`. The examples below use `$HOME/Android/Sdk`; adjust as needed.
+- Use `$ANDROID_HOME/platform-tools/adb` if `adb` is not on PATH. Use the
+  `android` CLI for SDK packages when needed.
 
 ## Build and test
 
@@ -89,22 +92,19 @@ ANDROID_HOME=$HOME/Android/Sdk ./gradlew testReleaseUnitTest  # all JVM tests
 performance requirement, not a preference.
 
 APK lands at `app/build/outputs/apk/release/zoupitv.apk` (renamed in Gradle;
-keep the name constant — the LAN feed also serves the latest build as
-`http://192.168.0.51:88/zoupitv/zoupitv.apk`, handy as a Downloader URL for a
-fresh TV). Release builds are signed with the **real release keystore** —
+keep the name constant for GitHub and LAN download links). Release builds are
+signed with the **real release keystore** —
 `ZOUPITV_KEYSTORE` (plus `_PASSWORD`, `ZOUPITV_KEY_ALIAS`,
 `ZOUPITV_KEY_PASSWORD`) in `local.properties` or the environment. There is
 deliberately no debug-key fallback: release packaging fails if the key is
 absent, because that key is the sole trust anchor for self-update and Android
 refuses in-place upgrades across a signature change.
 
-On this machine the keystore lives at
-`~/.local/share/tiramisu-maintenance/pickwick-signing/pickwick-home.jks`
-(alias `pickwick-home`, cert `CN=Pickwick Home`, SHA-256
-`2fef93b8…cc766f8a`); `local.properties` points at it. Every installed copy
-carries this cert. A root-only backup is on `tiramisu` under
-`/var/backups/pickwick-home-signing/`. **Keep an off-machine backup too** —
-losing the key means every install must uninstall, which wipes curation.
+Keep the keystore outside the repository and its path/passwords in ignored
+`local.properties` or the environment. Record local signing and backup locations
+only in `OPERATIONS.local.md`. Keep an off-machine backup too: losing the key
+prevents in-place upgrades and puts device-only curation at risk. The expected
+release certificate fingerprint in the publishing scripts is public metadata.
 
 A debug build is *debuggable*, which enables `-Xcheck:jni` and skips
 ahead-of-time compilation, leaving the Compose runtime interpreted on first
@@ -144,15 +144,18 @@ sleeping TV also reports `TotalTime: 0` — check `dumpsys power` for
 
 ## Releasing (self-update)
 
-Only when the user asks for a release. Updates are served from the **home
-LAN**, not GitHub (the repo is private, so its raw files and release assets are
-unreachable from a TV). The app polls
-`http://192.168.0.51:88/zoupitv/version.json` — baked into
-`BuildConfig.UPDATE_MANIFEST_URL`, overridable with
-`ZOUPITV_UPDATE_MANIFEST_URL` in `local.properties`/env (empty = disabled).
-It's static files in `/var/www/html/zoupitv` on tiramisu CT 101
-(`ssh tiramisu-networking`), served by the `static-sites` nginx container on
-port 88.
+Only when the user asks for a release. Fresh checkouts default to the public
+GitHub release manifest. A private LAN deployment overrides
+`ZOUPITV_UPDATE_MANIFEST_URL` in ignored `local.properties` or the environment
+(empty = disabled). The selected URL is baked into `BuildConfig.UPDATE_MANIFEST_URL`.
+
+For LAN publishing, set `ZOUPITV_PUBLISH_HOST` (SSH alias),
+`ZOUPITV_PUBLISH_DIR` (remote directory) and `ZOUPITV_UPDATE_BASE_URL` (served URL)
+in the environment or ignored `.publish.local.env`. That file is sourced as
+trusted shell configuration; use `: "${VARIABLE:=value}"` to preserve environment
+overrides. Keep hostnames and actual deployment paths in local files only.
+`tools/publish-lan.sh` builds against that LAN feed, and the post-commit hook
+skips publishing when no LAN base URL is configured.
 
 1. Bump **both** `versionCode` and `versionName` in `app/build.gradle.kts`. A
    device only offers an update when `versionCode` is strictly higher than the
@@ -183,13 +186,20 @@ install (empty URL) needs one `adb install -r` of a current build first.
 Always publish the release APK — self-updating a family's TV onto a debug build
 would hand them the 10-second cold start.
 
+### Public GitHub downloads
+
+The manual `.github/workflows/release.yml` workflow is a separate publishing
+path; see [docs/RELEASING.md](docs/RELEASING.md). It requires a public repository,
+uses the real signing key from Actions secrets, and overrides the manifest URL
+for its build. Local LAN overrides and the existing LAN hook are configured
+separately as described above. Preparing this workflow is not authorization to
+bump versions, push, or publish a release. Never print or commit signing secrets.
+
 ## Devices and adb
 
-| Device | Connect | Notes |
-| --- | --- | --- |
-| Kids' TV — Hisense SmartTV 4K FFM | `adb connect 192.168.0.236:5555` | Android 10 / API 29, ~2 GB RAM. On 0.10.0-home.5 (38) since 2026-11-09. |
-| Chromecast with Google TV (`model:Chromecast`) | wireless debugging over mDNS | `:5555` is refused; it appears in `adb devices -l` by itself once debugging is on. Source of the cold-start numbers above. |
-| Pixel 7 Pro (`model:Pixel_7_Pro`) | USB / wireless debugging | Phone/admin side. |
+Use the private inventory in `OPERATIONS.local.md` for device addresses and
+installed versions. Inspect `adb devices -l` before choosing a target; use
+`adb connect <host>:<port>` only with the intended device's local address.
 
 - Transport ids from `adb devices -l` change between sessions. Re-read them; do
   not hardcode. Always pass `-s <serial>` when more than one device is attached.
@@ -276,5 +286,5 @@ can't take the slot with a no-preflight cross-site POST.
   Expect conflicts from the `io.pickwick.app` → `io.zoupitv.app` package
   rename; keep the fork's identity, desugaring, update feed and LAN port
   choices. Don't take upstream's `versionCode` — ours is independent.
-- After meaningful work, the owner's knowledge base at `~/brain` (page
-  `wiki/projects/zoupitv.md`) may be stale; mention it so it can be re-ingested.
+- After meaningful work, the owner's private project knowledge base may be stale;
+  mention it so it can be refreshed. Its location belongs in `OPERATIONS.local.md`.

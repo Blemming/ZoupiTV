@@ -4,8 +4,8 @@
 #   tools/publish-lan.sh            # build, verify, upload, flip version.json
 #   tools/publish-lan.sh --no-build # publish the APK already in app/build
 #
-# The feed is static files on tiramisu CT 101's `static-sites` nginx
-# (host dir /var/www/html/zoupitv → http://192.168.0.51:88/zoupitv/).
+# Configure the deployment through environment variables or the ignored
+# .publish.local.env at the repository root.
 # Installed apps poll version.json there (BuildConfig.UPDATE_MANIFEST_URL)
 # and offer the update when its versionCode is higher than their own.
 #
@@ -22,9 +22,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-HOST=${ZOUPITV_PUBLISH_HOST:-tiramisu-networking}
-DIR=${ZOUPITV_PUBLISH_DIR:-/var/www/html/zoupitv}
-BASE_URL=${ZOUPITV_UPDATE_BASE_URL:-http://192.168.0.51:88/zoupitv}
+# shellcheck source=/dev/null
+[[ ! -f .publish.local.env ]] || source ./.publish.local.env
+HOST=${ZOUPITV_PUBLISH_HOST:?Set ZOUPITV_PUBLISH_HOST in the environment or .publish.local.env}
+DIR=${ZOUPITV_PUBLISH_DIR:?Set ZOUPITV_PUBLISH_DIR in the environment or .publish.local.env}
+BASE_URL=${ZOUPITV_UPDATE_BASE_URL:?Set ZOUPITV_UPDATE_BASE_URL in the environment or .publish.local.env}
+export ZOUPITV_UPDATE_MANIFEST_URL="$BASE_URL/version.json"
 # SHA-256 of the release cert (CN=Pickwick Home) every installed copy carries.
 CERT_SHA256=${ZOUPITV_CERT_SHA256:-2fef93b80521f561d8a544131fea30d40fbfaa16ba455b3f96fb4182cc766f8a}
 KEEP=${ZOUPITV_KEEP:-3}

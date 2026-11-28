@@ -1,0 +1,138 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only release reviewed code on this repository's main branch.
+    if: github.repository == 'Blemming/ZoupiTV' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Require public downloads
+        run: |
+          test "$(gh api "repos/$GH_REPO" --jq '.visibility')" = public || {
+            echo 'Make the repository public before publishing Downloader releases.' >&2
+            exit 1
+          }
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+
+      - name: Unit tests (non-network)
+        run: >
+          ./gradlew :app:testReleaseUnitTest
+          --tests "io.zoupitv.app.AiScreenerTest"
+          --tests "io.zoupitv.app.ConfigSecretsTest"
+          --tests "io.zoupitv.app.ConfigStoreJsonTest"
+          --tests "io.zoupitv.app.EndpointSafetyTest"
+          --tests "io.zoupitv.app.RetryPolicyTest"
+          --tests "io.zoupitv.app.WhitelistParserTest"
+          --tests "io.zoupitv.app.DirectorySubmitterTest"
+          --tests "io.zoupitv.app.WhitelistExporterTest"
+
+      - name: Build signed release APK
+        env:
+          ZOUPITV_KEYSTORE_BASE64: ${{ secrets.ZOUPITV_KEYSTORE_BASE64 }}
+          ZOUPITV_KEYSTORE_PASSWORD: ${{ secrets.ZOUPITV_KEYSTORE_PASSWORD }}
+          ZOUPITV_KEY_ALIAS: ${{ secrets.ZOUPITV_KEY_ALIAS }}
+          ZOUPITV_KEY_PASSWORD: ${{ secrets.ZOUPITV_KEY_PASSWORD }}
+          ZOUPITV_UPDATE_MANIFEST_URL: https://github.com/Blemming/ZoupiTV/releases/latest/download/version.json
+        run: |
+          : "${ZOUPITV_KEYSTORE_BASE64:?Missing release keystore secret}"
+          : "${ZOUPITV_KEYSTORE_PASSWORD:?Missing keystore password secret}"
+          : "${ZOUPITV_KEY_ALIAS:?Missing key alias secret}"
+          : "${ZOUPITV_KEY_PASSWORD:?Missing key password secret}"
+          export ZOUPITV_KEYSTORE="$RUNNER_TEMP/zoupitv-release.jks"
+          trap 'rm -f "$ZOUPITV_KEYSTORE"' EXIT
+          umask 077
+          printf '%s' "$ZOUPITV_KEYSTORE_BASE64" | base64 --decode > "$ZOUPITV_KEYSTORE"
+          ./gradlew --no-daemon --console=plain assembleRelease
+
+      - name: Verify signing certificate
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          cert=$("$apksigner" verify --print-certs app/build/outputs/apk/release/zoupitv.apk |
+            sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$cert" = 2fef93b80521f561d8a544131fea30d40fbfaa16ba455b3f96fb4182cc766f8a || {
+            echo 'Refusing to publish an APK with a different signing certificate.' >&2
+            exit 1
+          }
+
+      - name: Prepare release assets
+        id: assets
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/zoupitv.apk dist/
+          previous=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -n "$previous" ]; then
+            gh release download "$previous" --pattern version.json --output "$RUNNER_TEMP/previous-version.json"
+          fi
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          metadata = json.loads(Path('app/build/outputs/apk/release/output-metadata.json').read_text())
+          build = metadata['elements'][0]
+          code, name = build['versionCode'], build['versionName']
+          if type(code) is not int or code <= 0 or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', name):
+              raise SystemExit('Invalid release version in APK metadata')
+          previous = Path(os.environ['RUNNER_TEMP']) / 'previous-version.json'
+          if previous.exists() and code <= json.loads(previous.read_text())['versionCode']:
+              raise SystemExit('Bump versionCode and versionName before releasing a newer build')
+          tag = f'v{name}'
+          digest = hashlib.sha256(Path('dist/zoupitv.apk').read_bytes()).hexdigest()
+          manifest = dict(versionCode=code, versionName=name,
+                          apkUrl=f'https://github.com/{os.environ["GH_REPO"]}/releases/download/{tag}/zoupitv.apk',
+                          sha256=digest)
+          Path('dist/version.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          Path('dist/SHA256SUMS').write_text(f'{digest}  zoupitv.apk\n')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'tag={tag}\nname={name}\n')
+          PY
+          # Include the exact source used for this APK, alongside GitHub's tag archives.
+          git archive --format=tar.gz --prefix=ZoupiTV/ -o dist/zoupitv-source.tar.gz HEAD
+
+      - name: Publish complete release
+        env:
+          RELEASE_TAG: ${{ steps.assets.outputs.tag }}
+          RELEASE_NAME: ${{ steps.assets.outputs.name }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" --jq 'length')" = 0 || {
+            echo 'Release tag already exists; use a new version instead of overwriting it.' >&2
+            exit 1
+          }
+          # Keep incomplete uploads out of /releases/latest/download.
+          # Existing tags/releases are deliberately never overwritten.
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --draft \
+            --title "ZoupiTV $RELEASE_NAME" --generate-notes \
+            dist/zoupitv.apk dist/version.json dist/SHA256SUMS dist/zoupitv-source.tar.gz
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          {
+            echo 'Install with Downloader or an Android browser:'
+            echo 'https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/zoupitv-release.jks"

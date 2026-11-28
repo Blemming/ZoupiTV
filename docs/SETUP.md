@@ -1,100 +1,113 @@
-# Setting up Pickwick, step by step
+# Setting up ZoupiTV, step by step
 
-This guide assumes **no technical background**. It takes about 20 minutes:
-ten for the TV, five for your phone, five to pair them and add channels.
+This guide assumes **no technical background**. Allow about 20 minutes once you
+have the ZoupiTV installation file: install it on the TV and phone, pair them,
+then choose the channels and rules for your family.
 
-> **Pickwick is in beta.** The setup below is the well-trodden path, but some
-> newer features are still being confirmed across different phones, tablets and
-> TVs — expect the occasional rough edge. Your channels and settings are stored
-> on the devices themselves, not in the cloud, so keep in mind that uninstalling
-> the app throws them away.
+> **Keep your existing installation.** Channels, pairing and settings live on
+> the devices. Install updates over the existing app; do not uninstall ZoupiTV
+> or clear its data to fix an installation problem.
 
-Pickwick isn't in any app store (see the README for why), so you install it
-by "sideloading" — which just means installing an app from a file instead of
-from a store. Millions of people do this; the only catch is that Android makes
-you flip a permission switch first.
+ZoupiTV is installed from a file called **`zoupitv.apk`**, rather than an app
+store. The **same APK** works on supported Android phones, tablets and TVs.
+Official Pickwick is a separate app: its APK and Downloader code do not install
+ZoupiTV, and its phone app cannot pair with ZoupiTV.
 
 **What you need:**
 
-- Your Google TV / Android TV device (Chromecast with Google TV, or a TV
-  running Google TV)
-- The parent's Android phone
-- Both on the same home Wi-Fi
+- A Google TV / Android TV device and the parent's Android phone, both running
+  Android 8.0 or newer.
+- Alternatively, an Android-based **Fire TV running Fire OS 7 or newer**.
+  Fire OS 5 and 6 are too old. **Vega OS Fire TVs cannot run this APK.** Fire TV
+  compatibility has not yet been tested on a real device; check the exact model
+  before relying on it. See [Amazon's Fire OS versions](https://developer.amazon.com/docs/fire-tv/fire-os-overview).
+- Both devices on the same home network. The TV can use Ethernet while the
+  phone uses Wi-Fi; avoid guest networks that isolate devices from each other.
+- The ZoupiTV release APK or a download address from the person sharing it.
+
+## Get the ZoupiTV APK
+
+Once the first GitHub release has been published, use this address in Downloader
+or your phone's browser:
+
+```text
+https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk
+```
+
+The address stays the same for future releases. Until that first public release,
+ask the person sharing ZoupiTV for `zoupitv.apk` or a reachable download link.
+There is no ZoupiTV Downloader short code yet; use the full address above.
+See [publishing a release](RELEASING.md) for maintainer instructions.
+
+For a private LAN deployment, ask its maintainer for the local APK address;
+it works only on that network. For people building the APK, see
+[Building in the README](../README.md#building); share the signed release build,
+not a debug build.
 
 ---
 
-## Part 1 — Install Pickwick on the TV
+## Part 1 — Install ZoupiTV on the TV
 
-You'll use the free **Downloader** app — no computer needed.
+Use **[Downloader by AFTVnews](https://www.aftvnews.com/downloader/)** to download
+the APK with the TV remote. You need a download address the TV can reach.
 
-First, two one-time preparations — doing them now means the install later
-runs straight through without security interruptions:
+### Google TV / Android TV
 
-1. On the TV, open the **Play Store** and search for **Downloader by
-   AFTVnews** (orange icon). Install it.
-2. Flip the permission switch for it: go to **Settings → Apps → Security &
-   Restrictions → Unknown sources** (on some TVs: **Settings → Privacy →
-   Security & Restrictions**), find **Downloader** in the list and turn it
-   **on**. This tells the TV "apps this app downloads are allowed to
-   install" — it's the switch every sideload needs, and it only appears in
-   the list *after* Downloader is installed, which is why it's step 2.
+1. Open the **Play Store**, search for **Downloader by AFTVnews**, and install it.
+2. Open Downloader and enter the public download address above, or a local APK
+   address supplied by your maintainer.
+3. When Android asks to allow installation from this source, open **Settings**
+   and enable **Install unknown apps** for **Downloader**. Menu names vary;
+   some TVs put it under **Apps → Security & Restrictions → Unknown sources**.
+4. Return to Downloader and press **Install**, then **Open**.
 
-Now the install itself:
+### Amazon Fire TV (Fire OS only)
 
-3. Open Downloader. The first time, it asks for permission to access
-   files — allow it.
-4. In Downloader's URL box, type the Pickwick code:
+1. Open the **Amazon Appstore**, search for **Downloader**, and check that its
+   developer is **AFTVnews** before installing it.
+2. In **Settings → My Fire TV → Developer Options**, allow Downloader under
+   **Install unknown apps** (older menus may say **Apps from Unknown Sources**).
+   If Developer Options is hidden, open **My Fire TV → About** and press the
+   device name seven times, then go back. Menu names can vary by model.
+3. Open Downloader, enter the ZoupiTV APK address you received, and download it.
+4. Press **Install**, then **Open**. If it does not appear in the main app row,
+   check **Your Apps & Channels**.
 
-   ```
-   1037466
-   ```
-
-   The download starts straight away and asks to install.
-5. Press **Install**. (If instead the TV says *"your TV is not allowed to
-   install unknown apps from this source"*, step 2 was missed — press
-   **Settings** right on that message, turn Downloader **on**, go back, and
-   the install screen returns.)
-6. Done — Pickwick appears in your TV's app row. You can uninstall
-   Downloader now if you like; Pickwick updates itself from inside the app
-   from here on.
-
-If the code ever doesn't work, the newest release is always at
-`github.com/itcon-pty-au/pickwick/releases/latest/download/pickwick.apk` —
-typing that full address in Downloader does the same thing.
+If Android reports a signature conflict, stop and ask the person who supplied
+it for an APK signed with the same key as your installed copy. **Do not
+uninstall to get past the error.**
 
 ---
 
-## Part 2 — Install Pickwick on the parent's phone
+## Part 2 — Install ZoupiTV on the parent's phone
 
-You'll see two security prompts along the way — both are the standard
-Android ritual for *any* app installed outside a store, not something wrong.
+1. Open the ZoupiTV APK link in the phone's browser, or save the supplied
+   `zoupitv.apk` file to the phone.
+2. If the browser warns about downloading an APK, confirm only if this is the
+   file from the person sharing ZoupiTV.
+3. Open the downloaded file from the download notification or **Files → Downloads**.
+4. If Android asks, allow the browser or Files app to **install unknown apps**,
+   return to the installer, and press **Install**.
+5. Open **ZoupiTV**. A fresh installation is empty until you add content or pair it.
 
-1. On the phone, open this address in Chrome — the download starts
-   immediately:
-   **github.com/itcon-pty-au/pickwick/releases/latest/download/pickwick.apk**
-2. Chrome warns the file "might be harmful" (prompt one — it says this for
-   every APK): tap **Download anyway**.
-3. Open the downloaded file (notification shade, or Files → Downloads).
-4. Android asks to allow Chrome (or Files) to install unknown apps (prompt
-   two): allow it, then press **Install**.
-5. Open Pickwick. It looks empty — that's right, nothing is allowed yet.
-
-If a kid has their own phone or tablet, install Pickwick on it the same way.
+A child's Android phone or tablet uses the same APK. iPhones and iPads cannot
+install it. To make an Android phone a child device, use **Settings → Devices →
+This device is my kid's…** while it has no kid devices paired, then follow its pairing instructions.
 
 ---
 
 ## Part 3 — Pair the phone with the TV
 
-1. On the **TV**: open Pickwick and press the **⚙ settings** icon (top
+1. On the **TV**: open ZoupiTV and press the **⚙ settings** icon (top
    right). A **QR code** appears.
 2. On the **phone**: open the normal camera app and point it at the QR
-   code. Tap the link that pops up — Pickwick opens and asks
+   code. Tap the link that pops up — ZoupiTV opens and asks
    *"Pair with …?"* — confirm.
 3. That's it. The **first phone to pair becomes the admin** automatically.
    (Any phone that scans later needs your approval on the first phone, so a
    visitor photographing your TV gains nothing.)
 
-Everything from here is done on the phone, in **Pickwick → ⚙ →** (it asks
+Everything from here is done on the phone, in **ZoupiTV → ⚙ →** (it asks
 for your fingerprint, or a parent PIN you set on first use).
 
 Settings opens on a short list of six pages — *Kids*, *Content Sources*,
@@ -181,7 +194,7 @@ Save button for the settings page.
      in with a Google account, click **Create API key**, copy it. Gemini has
      a free tier, so this is the only option that may cost nothing.
 
-   Whichever you pick, paste the key into the **API key** field in Pickwick
+   Whichever you pick, paste the key into the **API key** field in ZoupiTV
    right after tapping that provider's button — the key never leaves your
    phone and TV except to talk directly to that provider.
 6. Press **Done** when you've finished. Everything is already saved; this
@@ -206,12 +219,17 @@ up by itself the next time it's reachable.
   → **Stats** — works even while the TV is off (it shows the last report).
 - **Approve a download** the kid requested: ⚙ → **Devices** →
   *Offline downloads*.
-- **Updates:** ⚙ → **Backup & app** → **Check for updates** — installs new
-  releases from inside the app; no more sideloading after the first time.
+- **Updates:** ⚙ → **Backup & app** → **Check for updates**. A
+  standard build checks GitHub for updates; private LAN builds use their
+  configured local feed. Android asks you to confirm
+  installation and may ask you to allow ZoupiTV to install unknown apps.
+  If your old installation still checks the LAN feed, install the GitHub APK
+  over it once to switch to public updates. Both builds use the same signing key;
+  pairing and settings are preserved.
 
 ## If something doesn't work
 
-- **TV shows "offline" on the phone** — open Pickwick on the TV (the
+- **TV shows "offline" on the phone** — open ZoupiTV on the TV (the
   pairing service runs while the app is open) and check both devices are on
   the same Wi-Fi, then try again.
 - **Channels look thin right after changing AI rules or kids' ages** — the
@@ -219,5 +237,6 @@ up by itself the next time it's reachable.
   AI clears them (minutes, not hours).
 - **A kid's videos stopped resolving app-wide** — usually a YouTube-side
   change; check the
-  [open issues](https://github.com/itcon-pty-au/pickwick/issues) — a fix
-  release typically follows within days, delivered via Check for updates.
+  [upstream Pickwick issues](https://github.com/itcon-pty-au/pickwick/issues)
+  for similar reports, then tell the person maintaining your ZoupiTV build.
+  A Pickwick release does not update ZoupiTV; you need a ZoupiTV update.

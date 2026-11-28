@@ -12,3 +12,10 @@ local.properties
 # Release signing material never belongs in the repo (see app/build.gradle.kts).
 *.jks
 *.keystore
+
+# Private household operations and deployment settings.
+OPERATIONS.local.md
+.publish.local.env
+.env
+.env.*
+!.env.example

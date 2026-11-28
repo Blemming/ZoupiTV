@@ -279,16 +279,22 @@ shown with the player controls, not permanently over the video.
 
 ## Installing
 
-ZoupiTV isn't published as a download. Build the APK yourself (see *Building*
-below), then:
+The GitHub release workflow publishes the same signed `zoupitv.apk` for phones
+and TVs. After the first public release, download it at:
+
+**[Download ZoupiTV](https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk)**
+
+That URL also works in Downloader. Until the first release has been published,
+obtain the APK from the maintainer or build it yourself
+(see *Building* below), then:
 
 - **Phone/tablet** — copy `zoupitv.apk` over, open it and allow the install.
 - **Google TV** — `adb install -r zoupitv.apk` over wireless debugging, or put the
   APK somewhere a file manager or Downloader can reach.
 
-Upstream's [step-by-step setup guide](docs/SETUP.md) still covers enabling
-sideloading on Google TV and phones. Its download links and Downloader code
-fetch the official Pickwick APK, not ZoupiTV.
+Follow the [ZoupiTV step-by-step setup guide](docs/SETUP.md) for Android phones,
+Google TV / Android TV and compatible Fire OS TVs, including downloads, pairing
+and first-time setup. There is currently no public ZoupiTV Downloader code.
 
 ## Privacy & good-citizen notes
 
@@ -375,13 +381,20 @@ minSdk 26 · Kotlin + Jetpack Compose · Media3/ExoPlayer · NewPipeExtractor ·
 
 ## Updating
 
-The in-app update feed is off in this fork (`UPDATE_MANIFEST_URL` is empty), so
-updates are installed by hand:
+Builds default to the public GitHub release feed. Private LAN deployments can
+override it in ignored local configuration. Open **Settings → Backup & app → Check for updates**
+and confirm the Android installation prompt. See the
+[setup guide](docs/SETUP.md#everyday-things).
 
-1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. `gradlew assembleRelease`, signed with the same key as the installed build.
-3. `adb install -r app/build/outputs/apk/release/zoupitv.apk` on each device.
-   `-r` keeps the app's data, so pairing and curation survive.
+To move an older LAN-only install to public updates, download the GitHub release
+APK and install it over the existing app. Both use the same release signing key.
+For ADB installs, use
+`adb install -r app/build/outputs/apk/release/zoupitv.apk`; `-r` keeps pairing and
+curation. Do not uninstall or clear app data to resolve an installation error.
+
+Maintainers: use the [manual GitHub release workflow](docs/RELEASING.md) for
+public downloads, or [AGENTS.md's release instructions](AGENTS.md#releasing-self-update)
+for the home-LAN feed. Ordinary builds do not need a version bump.
 
 Always install the *release* APK. A debug build brings back the 10-second cold
 start described above.
