@@ -11,6 +11,8 @@ EXPECTED=${ZOUPITV_CERT_SHA256:-2fef93b80521f561d8a544131fea30d40fbfaa16ba455b3f
 # apksigner can label signers by number or supported SDK range. Multiple scheme
 # entries may repeat the same certificate; every reported signer must be trusted.
 OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+# Verification prints public certificate metadata only; retain it for diagnostics.
+printf '%s\n' "$OUTPUT"
 CERTS=$(printf '%s\n' "$OUTPUT" |
     sed -nE 's/^Signer .* certificate SHA-256 digest: ([[:xdigit:]]{64})[[:space:]]*$/\1/p' |
     tr 'A-F' 'a-f' | sort -u)
