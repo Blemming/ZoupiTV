@@ -27,8 +27,14 @@ ZoupiTV, and its phone app cannot pair with ZoupiTV.
 
 ## Get the ZoupiTV APK
 
-Once the first GitHub release has been published, use this address in Downloader
-or your phone's browser:
+In **Downloader by AFTVnews**, enter this code:
+
+```text
+6109250
+```
+
+Or open **[aftv.news/6109250](https://aftv.news/6109250)** in a browser.
+The code points to the permanent latest-release APK address:
 
 ```text
 https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk
@@ -36,7 +42,8 @@ https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk
 
 The address stays the same for future releases. Until that first public release,
 ask the person sharing ZoupiTV for `zoupitv.apk` or a reachable download link.
-There is no ZoupiTV Downloader short code yet; use the full address above.
+The code is registered, but it will not download an APK until that first release
+is published. Both the code and full address stay the same for future releases.
 See [publishing a release](RELEASING.md) for maintainer instructions.
 
 For a private LAN deployment, ask its maintainer for the local APK address;
@@ -54,8 +61,8 @@ the APK with the TV remote. You need a download address the TV can reach.
 ### Google TV / Android TV
 
 1. Open the **Play Store**, search for **Downloader by AFTVnews**, and install it.
-2. Open Downloader and enter the public download address above, or a local APK
-   address supplied by your maintainer.
+2. Open Downloader, enter **6109250** in its URL/search field, and select **Go**.
+   For a private deployment, use the local APK address supplied by your maintainer.
 3. When Android asks to allow installation from this source, open **Settings**
    and enable **Install unknown apps** for **Downloader**. Menu names vary;
    some TVs put it under **Apps → Security & Restrictions → Unknown sources**.
@@ -69,7 +76,8 @@ the APK with the TV remote. You need a download address the TV can reach.
    **Install unknown apps** (older menus may say **Apps from Unknown Sources**).
    If Developer Options is hidden, open **My Fire TV → About** and press the
    device name seven times, then go back. Menu names can vary by model.
-3. Open Downloader, enter the ZoupiTV APK address you received, and download it.
+3. Open Downloader, enter **6109250** in its URL/search field, and select **Go**
+   to download the APK. For a private deployment, use your maintainer's local URL.
 4. Press **Install**, then **Open**. If it does not appear in the main app row,
    check **Your Apps & Channels**.
 

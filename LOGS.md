@@ -141,3 +141,16 @@ handles baked-in sponsor segments within the video itself.
 - Skip the local LAN publish hook with `ZOUPITV_NO_PUBLISH=1` for this setup
   commit. Prior build/test checks passed; check the final staged diff and secret
   scan before committing. Private operations files remain ignored.
+
+
+## 2026-11-28 — Register the ZoupiTV Downloader code
+
+- Registered AFTVnews Downloader code **6109250** (`https://aftv.news/6109250`)
+  for the permanent `Blemming/ZoupiTV/releases/latest/download/zoupitv.apk` URL.
+  The code stays the same for subsequent releases with that asset filename.
+- Added the code to README, phone/TV setup and release instructions. GitHub has
+  no published release yet: AFTVnews warned the destination was unreachable, and
+  its Shorten Anyway option reserved the code for use after the first release.
+- Verified the assigned code and destination on AFTVnews's independent code-info
+  page, checked documentation links and `git diff --check`. No app build, version
+  change, release publication or device operation was needed.

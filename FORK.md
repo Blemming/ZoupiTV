@@ -35,7 +35,9 @@ Work log: [LOGS.md](LOGS.md)
 - `docs/SETUP.md` describes ZoupiTV APK installation and pairing, with Google TV,
   Android phone and Fire OS instructions. It distinguishes the home-LAN download
   and update feed from sharing outside the home; upstream download links and
-  Downloader codes are not used for ZoupiTV. Fire TV support remains untested.
+  Downloader codes are not used for ZoupiTV. ZoupiTV's own AFTVnews code is
+  **6109250**, targeting its stable GitHub latest-release APK URL. Fire TV support
+  remains untested.
 
 ### Platform compatibility
 - Core-library desugaring with `desugar_jdk_libs_nio:2.1.5` fixes channel

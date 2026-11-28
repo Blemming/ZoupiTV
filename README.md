@@ -284,7 +284,11 @@ and TVs. After the first public release, download it at:
 
 **[Download ZoupiTV](https://github.com/Blemming/ZoupiTV/releases/latest/download/zoupitv.apk)**
 
-That URL also works in Downloader. Until the first release has been published,
+In **Downloader by AFTVnews**, enter code **6109250**, or use
+**[aftv.news/6109250](https://aftv.news/6109250)**. The code points to the latest
+release APK, so it stays the same for future releases.
+
+Until the first release has been published,
 obtain the APK from the maintainer or build it yourself
 (see *Building* below), then:
 
@@ -294,7 +298,7 @@ obtain the APK from the maintainer or build it yourself
 
 Follow the [ZoupiTV step-by-step setup guide](docs/SETUP.md) for Android phones,
 Google TV / Android TV and compatible Fire OS TVs, including downloads, pairing
-and first-time setup. There is currently no public ZoupiTV Downloader code.
+and first-time setup.
 
 ## Privacy & good-citizen notes
 
