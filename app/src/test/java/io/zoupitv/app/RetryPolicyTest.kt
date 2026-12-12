@@ -10,6 +10,7 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.exceptions.PaidContentException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.IOException
 
 /** Pure-JVM tests for the extractor retry policy — no network, delays injected. */
@@ -61,6 +62,25 @@ class RetryPolicyTest {
             }
             fail("Expected PaidContentException")
         } catch (e: PaidContentException) {
+        }
+        assertEquals(1, calls)
+        assertEquals(0, sleeps.size)
+    }
+
+    @Test
+    fun noStreamsFailsFastForTheKidsFallback() = runBlocking {
+        var calls = 0
+        try {
+            YouTubeRepository.retrying<Unit>("t", noSleep) {
+                calls++
+                // Package-private constructor: NewPipe only throws it, never lets us build one.
+                throw StreamInfo.StreamExtractException::class.java
+                    .getDeclaredConstructor(String::class.java)
+                    .apply { isAccessible = true }
+                    .newInstance("Could not get any stream")
+            }
+            fail("Expected StreamExtractException")
+        } catch (e: StreamInfo.StreamExtractException) {
         }
         assertEquals(1, calls)
         assertEquals(0, sleeps.size)

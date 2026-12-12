@@ -44,6 +44,15 @@ Work log: [LOGS.md](LOGS.md)
   artwork and playlist parsing on Android 10. The on-device regression test
   exercises both Java APIs that failed in the official APK.
 
+### YouTube extraction
+- Made-for-kids videos: YouTube now answers them as unplayable to the
+  VISIONOS client NewPipeExtractor uses, ending in "Could not get any stream"
+  (TeamNewPipe/NewPipe#14015). `IosProducerClient` re-asks YouTube with the
+  IOS_PRODUCER client (as yt-dlp does) and plays its plain-URL H.264/AAC streams,
+  without captions. `resolvePlayback` uses it only when NewPipe returns no
+  streams. Remove it once a NewPipeExtractor release includes
+  TeamNewPipe/NewPipeExtractor#1597 or an equivalent fix.
+
 ### Update feed
 - Official Pickwick feed (repo-root `version.json`, GitHub Releases) is not
   used. The fork defaults to its own GitHub release manifest and supports a

@@ -1,6 +1,7 @@
 package io.zoupitv.app
 
 import io.zoupitv.app.data.OkHttpDownloader
+import io.zoupitv.app.data.YouTubeRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -112,6 +113,23 @@ class ExtractorSmokeTest {
         check(sample.content.startsWith("http")) {
             "Stream content is not a URL: ${sample.content?.take(80)}"
         }
+    }
+
+    /**
+     * Made-for-kids videos get no streams from NewPipe's VISIONOS client; the
+     * repository must still resolve them through IosProducerClient.
+     */
+    @Test
+    fun resolvesMadeForKidsStream() = runBlocking {
+        NewPipe.init(OkHttpDownloader(), Localization("en", "US"), ContentCountry("US"))
+        val pb = skipOnCiBotCheck {
+            runBlocking {
+                YouTubeRepository().resolvePlayback("https://www.youtube.com/watch?v=woVEjNnAYDI", 720)
+            }
+        }
+        println("KIDS STREAM: ${pb.title} video=${pb.videoUrl.take(60)} audio=${pb.audioUrl?.take(60)}")
+        check(pb.videoUrl.startsWith("http") && pb.audioUrl?.startsWith("http") == true)
+        check(pb.uploaderUrl?.contains("/channel/") == true)
     }
 
     @Test

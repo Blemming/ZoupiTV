@@ -197,3 +197,27 @@ handles baked-in sponsor segments within the video itself.
 - Version remains 0.10.0-home.5 (38). No LAN feed, installed device, pairing or
   curation was changed; existing LAN-only installs still need a transition build
   or an in-place installation of the GitHub APK to switch update feeds.
+
+
+## 2026-12-12 — Play made-for-kids YouTube videos again
+
+- Symptom: some videos never loaded on the kids' TV. Live logcat showed
+  `woVEjNnAYDI` (Curious George) failing every attempt with NewPipe's
+  `StreamExtractException: Could not get any stream`, while ordinary videos
+  played. YouTube's web player still served it; the video is marked made for
+  kids, and YouTube now refuses those to NewPipe's VISIONOS client
+  (TeamNewPipe/NewPipe#14015). v0.27.1 doesn't fix it; the upstream fix
+  (NewPipeExtractor#1597) is unmerged and sits on a dev branch that needs a
+  newer Kotlin toolchain and doesn't publish all its modules on JitPack.
+- Added `IosProducerClient`: on that failure, `resolvePlayback` asks the
+  IOS_PRODUCER client (yt-dlp's values) for the player response and picks streams
+  with the same height cap rules. It returns plain-URL H.264 ≤1080p + AAC, no
+  captions; any User-Agent can fetch the URLs, so the player pipeline is
+  unchanged. Non-OK playability (private, members-only, age-gated) stays a
+  permanent `ContentNotAvailableException`. `StreamExtractException` no longer
+  retries, since the fallback is the recovery.
+- Verification: new `IosProducerClientTest` (stream selection, ciphered formats,
+  status handling; added to CI) and a `RetryPolicyTest` case; live
+  `ExtractorSmokeTest.resolvesMadeForKidsStream` resolves the failing video and
+  `resolvesStream` still passes; full `testReleaseUnitTest` and `assembleRelease`
+  pass. Version unchanged (0.10.0-home.5, 38).

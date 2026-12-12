@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelInfo
@@ -87,10 +88,13 @@ class YouTubeRepository {
          * ContentNotAvailable covers geo-blocked, paid, private, age-restricted and
          * terminated-account errors — retrying those only wastes a fetch lane and delays
          * the player's skip-to-next. A ReCaptcha (429) gets one long pause: hammering a
-         * rate limit makes it worse.
+         * rate limit makes it worse. "Could not get any stream" is how made-for-kids
+         * videos fail now, every time: resolvePlayback recovers those through
+         * [IosProducerClient], so retrying first would only delay the video.
          */
         internal fun retryDelaysFor(e: Throwable): LongArray = when (e) {
             is ContentNotAvailableException -> longArrayOf()
+            is StreamInfo.StreamExtractException -> longArrayOf()
             is ReCaptchaException -> longArrayOf(4_000)
             else -> longArrayOf(800, 2_500)
         }
@@ -418,8 +422,12 @@ class YouTubeRepository {
      */
     suspend fun resolvePlayback(videoPageUrl: String, maxHeight: Int?): Playback =
         withContext(Dispatchers.IO) {
-            val info = interactiveFetches.withPermit {
-                retrying("stream $videoPageUrl") { StreamInfo.getInfo(youtube, videoPageUrl) }
+            val info = try {
+                interactiveFetches.withPermit {
+                    retrying("stream $videoPageUrl") { StreamInfo.getInfo(youtube, videoPageUrl) }
+                }
+            } catch (e: StreamInfo.StreamExtractException) {
+                return@withContext resolveWithIosProducer(videoPageUrl, maxHeight, e)
             }
             check(info.ageLimit == 0) { "This video is age-restricted and can't be played here." }
 
@@ -483,6 +491,37 @@ class YouTubeRepository {
                 tags = info.tags.orEmpty(), uploaderUrl = info.uploaderUrl
             )
         }
+
+    /**
+     * Made-for-kids videos come back from NewPipe with no streams at all; see
+     * [IosProducerClient]. If the fallback fails too, the original failure is
+     * kept alongside so the log shows both.
+     */
+    private suspend fun resolveWithIosProducer(
+        videoPageUrl: String,
+        maxHeight: Int?,
+        original: Exception
+    ): Playback {
+        println("ZoupiTV: stream $videoPageUrl has no streams (${original.message}) — trying IOS_PRODUCER")
+        return try {
+            val videoId = youtube.streamLHFactory.fromUrl(videoPageUrl).id
+            val response = interactiveFetches.withPermit {
+                retrying("IOS_PRODUCER stream $videoPageUrl") {
+                    IosProducerClient.fetchPlayerResponse(
+                        videoId,
+                        NewPipe.getPreferredLocalization().languageCode,
+                        NewPipe.getPreferredContentCountry().countryCode
+                    )
+                }
+            }
+            IosProducerClient.toPlayback(videoId, response, maxHeight)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.addSuppressed(original)
+            throw e
+        }
+    }
 
     private fun StreamInfoItem.toVideo() = Video(
         url = url,

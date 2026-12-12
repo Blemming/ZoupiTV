@@ -47,6 +47,7 @@ jobs:
           --tests "io.zoupitv.app.ConfigStoreJsonTest"
           --tests "io.zoupitv.app.EndpointSafetyTest"
           --tests "io.zoupitv.app.RetryPolicyTest"
+          --tests "io.zoupitv.app.IosProducerClientTest"
           --tests "io.zoupitv.app.WhitelistParserTest"
           --tests "io.zoupitv.app.DirectorySubmitterTest"
           --tests "io.zoupitv.app.WhitelistExporterTest"
