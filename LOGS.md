@@ -220,4 +220,6 @@ handles baked-in sponsor segments within the video itself.
   status handling; added to CI) and a `RetryPolicyTest` case; live
   `ExtractorSmokeTest.resolvesMadeForKidsStream` resolves the failing video and
   `resolvesStream` still passes; full `testReleaseUnitTest` and `assembleRelease`
-  pass. Version unchanged (0.10.0-home.5, 38).
+  pass. Installed with `adb install -r` on the Hisense TV; three made-for-kids
+  videos (including `woVEjNnAYDI`) resolved through the fallback and played.
+  Released as 0.10.0-home.6 (39) on the LAN feed.

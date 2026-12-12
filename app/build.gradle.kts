@@ -31,8 +31,8 @@ android {
         applicationId = "io.zoupitv.app"
         minSdk = 26 // adaptive icons; every realistic target device is far above this
         targetSdk = 34
-        versionCode = 38
-        versionName = "0.10.0-home.5"
+        versionCode = 39
+        versionName = "0.10.0-home.6"
 
         // Self-update manifest: JSON with versionCode/versionName/apkUrl.
         // Default to the public GitHub feed. Private LAN deployments override
