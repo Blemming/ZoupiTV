@@ -379,6 +379,10 @@ class PlayerActivity : ComponentActivity() {
                     }
 
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        io.zoupitv.app.data.ErrorLog.record(
+                            this@PlayerActivity, "player", currentPageUrl, currentTitle,
+                            error, detail = error.errorCodeName
+                        )
                         // Never leave a frozen screen: skip ahead (playlist) or say why.
                         onPlaybackFailed(error.message ?: error.errorCodeName)
                     }
@@ -799,6 +803,7 @@ class PlayerActivity : ComponentActivity() {
                 // A superseded resolve (queue advanced again) must not be
                 // mistaken for a broken video and trigger its own advance.
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                io.zoupitv.app.data.ErrorLog.record(this@PlayerActivity, "resolve", queue[i], error = e)
                 // Mid-playlist failure: skip to the next video instead of dying.
                 if (i < queue.lastIndex && !io.zoupitv.app.data.SmbPaths.isNetwork(queue[i])) playIndex(i + 1)
                 else errorState.value = e.message

@@ -113,6 +113,10 @@ class PodcastPlayerActivity : ComponentActivity() {
                         }
                     }
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        io.zoupitv.app.data.ErrorLog.record(
+                            this@PodcastPlayerActivity, "podcast-player", currentUrl,
+                            episode.value?.title, error, detail = error.errorCodeName
+                        )
                         message.value = "This episode can't be played right now."
                     }
                 })

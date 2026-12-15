@@ -223,3 +223,17 @@ handles baked-in sponsor segments within the video itself.
   pass. Installed with `adb install -r` on the Hisense TV; three made-for-kids
   videos (including `woVEjNnAYDI`) resolved through the fallback and played.
   Released as 0.10.0-home.6 (39) on the LAN feed.
+
+
+## 2026-12-15 — Keep a log of playback failures
+
+- Before this, a failed video left no trace: resolve failures weren't logged
+  at all, ExoPlayer errors kept only their message, and a failed playlist
+  video was skipped silently. Logcat is small and cleared on reboot.
+- Added `ErrorLog`: the video resolve, ExoPlayer and podcast failure paths
+  append one JSON line each to `playback-errors.jsonl` in the external files
+  dir (also mirrored to logcat). Built to be pulled with adb and read by an
+  LLM, with no in-app UI. Capped at 256 KB; writes happen off the main thread.
+- Verification: new `ErrorLogTest` (entry shape, cause chain, trimming); full
+  `testReleaseUnitTest` (265 tests) and `assembleRelease` pass. Not yet
+  installed on a device. No version change.

@@ -94,6 +94,15 @@ Work log: [LOGS.md](LOGS.md)
   `MutableInteractionSource` to suppress the default Compose focus overlay
   behind the title.
 
+### Playback error log
+- Video resolve failures, ExoPlayer errors and podcast playback errors are
+  appended (`data/ErrorLog.kt`) to `playback-errors.jsonl` in the app's external
+  files dir, one JSON object per line: time, stage, url, title, ExoPlayer error
+  code, cause chain, trimmed stack, app version, device. Capped at 256 KB
+  (keeps the newest half). Device-local, never synced. Release builds can read
+  it without `run-as`:
+  `adb shell cat /sdcard/Android/data/io.zoupitv.app/files/playback-errors.jsonl`.
+
 ### Private operations configuration
 - Device inventory, deployment addresses and signing/backup locations are kept
   in ignored `OPERATIONS.local.md`, with executable LAN settings in ignored
