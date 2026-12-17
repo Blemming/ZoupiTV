@@ -280,5 +280,6 @@ handles baked-in sponsor segments within the video itself.
   fallback.
 - Verification: new `IosProducerClientTest`, `RetryPolicyTest`,
   `ErrorLogTest` and `StreamChunkerTest` cases; full `testReleaseUnitTest`
-  (272, 2 network tests skipped) and `assembleRelease` pass. Not installed on a
-  device. No version change.
+  (272, 2 network tests skipped) and `assembleRelease` pass.
+- Released as 0.10.0-home.7 (40) on the LAN feed and GitHub, carrying the
+  error log, the 30 s stream request cap and this retry.
