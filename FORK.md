@@ -50,8 +50,10 @@ Work log: [LOGS.md](LOGS.md)
   (TeamNewPipe/NewPipe#14015). `IosProducerClient` re-asks YouTube with the
   IOS_PRODUCER client (as yt-dlp does) and plays its plain-URL H.264/AAC streams,
   without captions. `resolvePlayback` uses it only when NewPipe returns no
-  streams. Remove it once a NewPipeExtractor release includes
-  TeamNewPipe/NewPipeExtractor#1597 or an equivalent fix.
+  streams. A "confirm you're not a bot" answer from that client is retried
+  twice (after ~3 s and ~8 s), since it reflects recent traffic rather than
+  the video. Remove the client once a NewPipeExtractor release includes an
+  equivalent fix (#1597 was closed unmerged; #1600 takes the same approach).
 
 ### Update feed
 - Official Pickwick feed (repo-root `version.json`, GitHub Releases) is not
@@ -98,7 +100,9 @@ Work log: [LOGS.md](LOGS.md)
 - Video resolve failures, ExoPlayer errors and podcast playback errors are
   appended (`data/ErrorLog.kt`) to `playback-errors.jsonl` in the app's external
   files dir, one JSON object per line: time, stage, url, title, ExoPlayer error
-  code, cause chain, trimmed stack, app version, device. Capped at 256 KB
+  code, YouTube client (`client`: the stream URL's `c=`, or `NewPipe` /
+  `IOS_PRODUCER (fallback)` for resolve failures), cause chain with the first
+  client's suppressed failure, trimmed stack, app version, device. Capped at 256 KB
   (keeps the newest half). Device-local, never synced. Release builds can read
   it without `run-as`:
   `adb shell cat /sdcard/Android/data/io.zoupitv.app/files/playback-errors.jsonl`.

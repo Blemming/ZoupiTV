@@ -256,3 +256,29 @@ handles baked-in sponsor segments within the video itself.
 - Verification: new `StreamChunkerTest` cases; full `testReleaseUnitTest`
   (268, 2 network tests skipped) and `assembleRelease` pass. Not yet installed
   on a device. No version change.
+
+## 2026-12-17 — Retry the IOS_PRODUCER bot check; log the YouTube client
+
+- The error log on the Hisense TV recorded `3omfcszHLXE` (Wild Kratts) failing
+  to resolve: NewPipe had no streams (made-for-kids) and the IOS_PRODUCER
+  fallback answered "Sign in to confirm you're not a bot". The same video
+  resolved through IOS_PRODUCER from the same home connection about an hour
+  later, so the check is transient, but it was treated as a permanent
+  `ContentNotAvailableException` and the video failed at once.
+- `IosProducerClient` now raises `BotCheckException` (still a
+  `ContentNotAvailableException` subtype) for that reason, and
+  `resolveWithIosProducer` parses the response inside the retry so the retry
+  policy gives it two pauses (~3 s, ~8 s) before giving up.
+- Error log entries now carry `client` (the stream URL's `c=`, e.g. VISIONOS or
+  IOS_PRODUCER, for player failures; `NewPipe` or `IOS_PRODUCER (fallback)`
+  for resolve failures) and the suppressed first-client failure in `error`,
+  so a block of the fallback client is visible at a glance.
+- Upstream status checked the same day: NewPipeExtractor#1597 was closed
+  unmerged (contribution policy); #1600 takes the same IOS_PRODUCER approach
+  and is open; the stream API refactor #1568 (with SABR extraction) is a draft.
+  No release fixes made-for-kids videos yet; staying on v0.26.4 plus this
+  fallback.
+- Verification: new `IosProducerClientTest`, `RetryPolicyTest`,
+  `ErrorLogTest` and `StreamChunkerTest` cases; full `testReleaseUnitTest`
+  (272, 2 network tests skipped) and `assembleRelease` pass. Not installed on a
+  device. No version change.
