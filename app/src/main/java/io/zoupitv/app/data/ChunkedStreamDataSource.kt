@@ -64,6 +64,9 @@ internal object StreamChunker {
         return url.substring(0, q + 1) + params
     }
 
+    /** The YouTube client a stream URL was issued to (`c=`, e.g. VISIONOS), or null. */
+    fun clientOf(url: String?): String? = url?.let { queryValue(it, "c") }
+
     private fun queryValue(url: String, key: String): String? {
         val q = url.indexOf('?')
         if (q < 0) return null

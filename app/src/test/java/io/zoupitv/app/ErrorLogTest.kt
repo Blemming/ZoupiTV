@@ -25,6 +25,19 @@ class ErrorLogTest {
         assertEquals("https://www.youtube.com/watch?v=abc", json.getString("url"))
         assertEquals("ERROR_CODE_X", json.getString("detail"))
         assertTrue(json.getString("error").endsWith("IllegalStateException: root cause"))
+        assertFalse(json.has("client"))
+    }
+
+    @Test
+    fun entryRecordsClientAndTheFirstClientsSuppressedFailure() {
+        val fallback = RuntimeException("IOS_PRODUCER: Sign in to confirm you're not a bot")
+        fallback.addSuppressed(IllegalStateException("Could not get any stream"))
+        val json = ErrorLog.entry(
+            "resolve", "u", null, fallback, null, nowMs = 0L,
+            client = "IOS_PRODUCER (fallback)", version = "1.0", device = "TV"
+        )
+        assertEquals("IOS_PRODUCER (fallback)", json.getString("client"))
+        assertTrue(json.getString("error").contains("[after java.lang.IllegalStateException: Could not get any stream]"))
     }
 
     @Test

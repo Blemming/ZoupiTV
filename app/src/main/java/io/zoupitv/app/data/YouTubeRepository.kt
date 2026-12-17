@@ -91,8 +91,11 @@ class YouTubeRepository {
          * rate limit makes it worse. "Could not get any stream" is how made-for-kids
          * videos fail now, every time: resolvePlayback recovers those through
          * [IosProducerClient], so retrying first would only delay the video.
+         * That fallback's bot check is about recent traffic, not the video, so
+         * it gets two spaced-out retries before the player gives up.
          */
         internal fun retryDelaysFor(e: Throwable): LongArray = when (e) {
+            is IosProducerClient.BotCheckException -> longArrayOf(3_000, 8_000)
             is ContentNotAvailableException -> longArrayOf()
             is StreamInfo.StreamExtractException -> longArrayOf()
             is ReCaptchaException -> longArrayOf(4_000)
@@ -505,16 +508,18 @@ class YouTubeRepository {
         println("ZoupiTV: stream $videoPageUrl has no streams (${original.message}) — trying IOS_PRODUCER")
         return try {
             val videoId = youtube.streamLHFactory.fromUrl(videoPageUrl).id
-            val response = interactiveFetches.withPermit {
+            // toPlayback inside the retry: the bot check arrives as a normal
+            // response and only becomes an exception when it is parsed.
+            interactiveFetches.withPermit {
                 retrying("IOS_PRODUCER stream $videoPageUrl") {
-                    IosProducerClient.fetchPlayerResponse(
+                    val response = IosProducerClient.fetchPlayerResponse(
                         videoId,
                         NewPipe.getPreferredLocalization().languageCode,
                         NewPipe.getPreferredContentCountry().countryCode
                     )
+                    IosProducerClient.toPlayback(videoId, response, maxHeight)
                 }
             }
-            IosProducerClient.toPlayback(videoId, response, maxHeight)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

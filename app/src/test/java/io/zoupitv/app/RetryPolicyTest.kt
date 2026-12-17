@@ -128,4 +128,20 @@ class RetryPolicyTest {
         assertEquals(2, calls)
         assertEquals(1, sleeps.size)
     }
+
+    @Test
+    fun botCheckRetriedTwiceWithLongPauses() = runBlocking {
+        var calls = 0
+        val sleeps = mutableListOf<Long>()
+        try {
+            YouTubeRepository.retrying<Unit>("t", { sleeps += it }) {
+                calls++
+                throw io.zoupitv.app.data.IosProducerClient.BotCheckException("IOS_PRODUCER: not a bot")
+            }
+        } catch (_: io.zoupitv.app.data.IosProducerClient.BotCheckException) {
+        }
+        assertEquals(3, calls)
+        assertEquals(2, sleeps.size)
+        assertTrue(sleeps[0] in 2_400L..3_600L && sleeps[1] in 6_400L..9_600L)
+    }
 }

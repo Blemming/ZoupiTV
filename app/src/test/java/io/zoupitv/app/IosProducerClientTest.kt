@@ -99,6 +99,22 @@ class IosProducerClientTest {
         IosProducerClient.toPlayback(id, response(status = "LOGIN_REQUIRED"), 720)
     }
 
+    @Test
+    fun botCheckIsItsOwnRetryableType() {
+        val bot = JSONObject(response(status = "LOGIN_REQUIRED").toString())
+        bot.getJSONObject("playabilityStatus").put("reason", "Sign in to confirm you’re not a bot")
+        try {
+            IosProducerClient.toPlayback(id, bot, 720)
+            org.junit.Assert.fail("expected a bot check")
+        } catch (e: IosProducerClient.BotCheckException) {
+            org.junit.Assert.assertTrue(e.message!!.contains("not a bot"))
+        }
+        // Still a ContentNotAvailableException for callers that don't know the subtype.
+        org.junit.Assert.assertTrue(
+            ContentNotAvailableException::class.java.isAssignableFrom(IosProducerClient.BotCheckException::class.java)
+        )
+    }
+
     @Test(expected = IOException::class)
     fun responseForAnotherVideoIsRejected() {
         IosProducerClient.toPlayback(id, response(videoId = "dQw4w9WgXcQ"), 720)

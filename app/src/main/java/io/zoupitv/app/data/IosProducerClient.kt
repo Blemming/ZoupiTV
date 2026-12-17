@@ -43,6 +43,15 @@ internal object IosProducerClient {
      */
     internal const val UNCAPPED_HEIGHT = 360
 
+    /**
+     * YouTube's "Sign in to confirm you're not a bot" answer. Unlike the other
+     * non-OK statuses it is about this client's recent traffic, not the video:
+     * the same video resolved fine an hour after a bot check (2026-12-17), so
+     * callers retry it after a pause. Still a [ContentNotAvailableException]
+     * so anything that doesn't know about it keeps treating it as permanent.
+     */
+    class BotCheckException(message: String) : ContentNotAvailableException(message)
+
     /** The raw player response. Blocking: call from an IO dispatcher. */
     fun fetchPlayerResponse(videoId: String, languageCode: String, countryCode: String): JSONObject {
         val body = JSONObject()
@@ -83,13 +92,15 @@ internal object IosProducerClient {
      * best mp4 video-only stream up to [maxHeight] plus the best audio, else the
      * best muxed stream. A non-OK playability status (private, members-only,
      * age-gated — this client is never signed in) is reported as content that
-     * isn't available, so callers don't retry it.
+     * isn't available, so callers don't retry it — except a bot check, which is
+     * a [BotCheckException].
      */
     fun toPlayback(videoId: String, response: JSONObject, maxHeight: Int?): YouTubeRepository.Playback {
         val playability = response.optJSONObject("playabilityStatus")
         val status = playability?.optString("status").orEmpty()
         if (!status.equals("OK", ignoreCase = true)) {
             val reason = playability?.optString("reason").orEmpty().ifBlank { status.ifBlank { "no status" } }
+            if (reason.contains("not a bot", ignoreCase = true)) throw BotCheckException("$CLIENT_NAME: $reason")
             throw ContentNotAvailableException("$CLIENT_NAME: $reason")
         }
 

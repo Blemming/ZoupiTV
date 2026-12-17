@@ -43,10 +43,11 @@ object ErrorLog {
         title: String? = null,
         error: Throwable? = null,
         detail: String? = null,
+        client: String? = null,
     ) {
         android.util.Log.w("ZoupiTV", "playback failed [$stage] $url ${detail.orEmpty()}", error)
         val target = file(context)
-        val line = entry(stage, url, title, error, detail, System.currentTimeMillis()).toString()
+        val line = entry(stage, url, title, error, detail, System.currentTimeMillis(), client = client).toString()
         writer.execute {
             runCatching { append(target, line, MAX_BYTES) }
                 .onFailure { android.util.Log.w("ZoupiTV", "error log write failed", it) }
@@ -60,6 +61,7 @@ object ErrorLog {
         error: Throwable?,
         detail: String?,
         nowMs: Long,
+        client: String? = null,
         version: String = runCatching { BuildConfig.VERSION_NAME }.getOrDefault("?"),
         device: String = runCatching { "${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})" }.getOrDefault("?"),
     ): JSONObject = JSONObject().apply {
@@ -69,11 +71,20 @@ object ErrorLog {
         put("url", url ?: "")
         title?.let { put("title", it) }
         detail?.let { put("detail", it) }
+        // Which YouTube client produced the streams (or failed): tells a
+        // NewPipe breakage apart from the IOS_PRODUCER fallback being blocked.
+        client?.let { put("client", it) }
         error?.let {
             // The chain on its own line: a long outer trace would push the
             // "Caused by" (usually the real reason) past the stack cap.
+            // Suppressed errors carry the first client's failure when a
+            // fallback failed too.
             put("error", generateSequence(it) { t -> t.cause }.take(8)
-                .joinToString(" <- ") { t -> "${t.javaClass.name}: ${t.message}" })
+                .joinToString(" <- ") { t ->
+                    "${t.javaClass.name}: ${t.message}" + t.suppressed.joinToString("") { s ->
+                        " [after ${s.javaClass.name}: ${s.message}]"
+                    }
+                })
             put("stack", it.stackTraceToString().take(MAX_STACK_CHARS))
         }
         put("version", version)

@@ -78,4 +78,11 @@ class StreamChunkerTest {
         // A tiny stream over a long dur still asks for a sane minimum.
         assertEquals(64L * 1024, StreamChunker.chunkBytesFor("https://h/vp?clen=1000&dur=3600", 1000))
     }
+
+    @Test
+    fun `clientOf reads the c parameter`() {
+        assertEquals("VISIONOS", StreamChunker.clientOf("https://r.googlevideo.com/videoplayback?itag=251&c=VISIONOS&clen=1"))
+        assertNull(StreamChunker.clientOf("https://r.googlevideo.com/videoplayback?itag=251"))
+        assertNull(StreamChunker.clientOf(null))
+    }
 }
