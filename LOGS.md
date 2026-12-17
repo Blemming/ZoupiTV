@@ -237,3 +237,22 @@ handles baked-in sponsor segments within the video itself.
 - Verification: new `ErrorLogTest` (entry shape, cause chain, trimming); full
   `testReleaseUnitTest` (265 tests) and `assembleRelease` pass. Not yet
   installed on a device. No version change.
+
+## 2026-12-16 — Stop random 403s on YouTube audio
+
+- Symptom: the new playback error log on the Hisense TV recorded
+  `ORmmZ0rzlsE` failing twice with `ERROR_CODE_IO_BAD_HTTP_STATUS` / HTTP 403 on
+  the audio stream, seconds after start. Playing another video and coming back
+  made it play.
+- Reproduced off-device with the same video: on some resolves (random; one of
+  three) googlevideo refused any `range=` request spanning more than ~66 s of
+  media. The 2 MiB player chunk is ~128 s of itag-251 audio, so the audio got
+  403 while video chunks (a few seconds each) passed. 30 s requests succeeded
+  on every URL tried, over IPv4 and IPv6. Stream URLs are never cached; every
+  play, including Continue watching, resolves fresh.
+- `StreamChunker.chunkBytesFor` caps each request at 30 s of media (min 64 KiB)
+  for both the player and `DownloadService`. As a backstop, `PlayerActivity`
+  re-resolves a video once on a stream 403 and resumes from the saved position.
+- Verification: new `StreamChunkerTest` cases; full `testReleaseUnitTest`
+  (268, 2 network tests skipped) and `assembleRelease` pass. Not yet installed
+  on a device. No version change.

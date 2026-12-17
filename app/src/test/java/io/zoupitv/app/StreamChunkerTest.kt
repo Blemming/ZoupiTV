@@ -54,4 +54,28 @@ class StreamChunkerTest {
             StreamChunker.chunkUrl("https://h/vp", 0, 9, 0)
         )
     }
+
+    @Test
+    fun `chunkBytesFor caps audio at thirty seconds of media`() {
+        // The 2026-12-16 failing URL: itag 251, 25129644 bytes over 1533 s
+        // (~16 KB/s). 2 MiB would be ~128 s per request and got a 403.
+        val url = "https://r.googlevideo.com/videoplayback?itag=251&clen=25129644&dur=1533.001"
+        val bytes = StreamChunker.chunkBytesFor(url, 25129644)
+        assertEquals(491_773L, bytes)
+    }
+
+    @Test
+    fun `chunkBytesFor keeps full chunks for high-bitrate video`() {
+        val url = "https://r.googlevideo.com/videoplayback?itag=299&clen=1019094797&dur=1532.983"
+        assertEquals(StreamChunker.CHUNK_BYTES, StreamChunker.chunkBytesFor(url, 1019094797))
+        assertEquals(8L shl 20, StreamChunker.chunkBytesFor(url, 1019094797, maxBytes = 8L shl 20))
+    }
+
+    @Test
+    fun `chunkBytesFor falls back without a usable dur`() {
+        assertEquals(StreamChunker.CHUNK_BYTES, StreamChunker.chunkBytesFor("https://h/vp?clen=100", 100))
+        assertEquals(StreamChunker.CHUNK_BYTES, StreamChunker.chunkBytesFor("https://h/vp?clen=100&dur=0", 100))
+        // A tiny stream over a long dur still asks for a sane minimum.
+        assertEquals(64L * 1024, StreamChunker.chunkBytesFor("https://h/vp?clen=1000&dur=3600", 1000))
+    }
 }

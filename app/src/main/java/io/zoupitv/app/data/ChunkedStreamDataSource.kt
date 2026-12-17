@@ -17,6 +17,28 @@ internal object StreamChunker {
      * that request overhead stays negligible at video bitrates. */
     const val CHUNK_BYTES = 2L * 1024 * 1024
 
+    /**
+     * Upper bound on how much *playback time* one request may cover. Some
+     * stream URLs (assigned at random per resolve) are refused with 403 when a
+     * single range spans more than roughly a minute of media: measured
+     * 2026-12-16, an itag-251 audio URL served ~66 s per request and refused
+     * 2 MiB (~128 s), while every 30 s request on the same URLs succeeded.
+     * 2 MiB of video is only seconds, so this mostly shrinks audio chunks.
+     */
+    const val MAX_CHUNK_SECONDS = 30L
+
+    /** Smallest chunk worth a request, whatever a bogus `dur` claims. */
+    private const val MIN_CHUNK_BYTES = 64L * 1024
+
+    /** Bytes per request for [url]: [maxBytes], capped at [MAX_CHUNK_SECONDS] of media when `dur` is known. */
+    fun chunkBytesFor(url: String, clen: Long, maxBytes: Long = CHUNK_BYTES): Long {
+        val durSeconds = queryValue(url, "dur")?.toDoubleOrNull()?.takeIf { it > 0 }
+            ?: return maxBytes
+        val bytesPerSecond = clen / durSeconds
+        return (bytesPerSecond * MAX_CHUNK_SECONDS).toLong()
+            .coerceIn(MIN_CHUNK_BYTES, maxBytes)
+    }
+
     fun isGoogleVideo(host: String?): Boolean =
         host != null && (host == "googlevideo.com" || host.endsWith(".googlevideo.com"))
 
@@ -91,6 +113,7 @@ class ChunkedStreamDataSource(
     private var endExclusive = 0L
     private var chunkRemaining = 0L
     private var requestNumber = 0L
+    private var chunkBytes = StreamChunker.CHUNK_BYTES
 
     override fun addTransferListener(transferListener: TransferListener) {
         listeners.add(transferListener)
@@ -125,9 +148,10 @@ class ChunkedStreamDataSource(
         endExclusive = if (dataSpec.length != C.LENGTH_UNSET.toLong())
             (dataSpec.position + dataSpec.length).coerceAtMost(clen) else clen
         chunkRemaining = 0
+        chunkBytes = StreamChunker.chunkBytesFor(url, clen)
         android.util.Log.i(
             "ZoupiTV",
-            "stream[] chunked clen=$clen from=$position to=$endExclusive"
+            "stream[] chunked clen=$clen from=$position to=$endExclusive chunk=$chunkBytes"
         )
         return endExclusive - position
     }
@@ -162,7 +186,7 @@ class ChunkedStreamDataSource(
         chunked?.let { runCatching { it.close() } }
         val start = position
         if (start >= endExclusive) throw java.io.EOFException()
-        val end = (start + StreamChunker.CHUNK_BYTES).coerceAtMost(endExclusive) - 1
+        val end = (start + chunkBytes).coerceAtMost(endExclusive) - 1
         val url = StreamChunker.chunkUrl(originalUrl, start, end, requestNumber++)
         val source = upstreamFactory.createDataSource()
         listeners.forEach(source::addTransferListener)

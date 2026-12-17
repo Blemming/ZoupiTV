@@ -103,6 +103,15 @@ Work log: [LOGS.md](LOGS.md)
   it without `run-as`:
   `adb shell cat /sdcard/Android/data/io.zoupitv.app/files/playback-errors.jsonl`.
 
+### YouTube stream request size
+- Streams are fetched in `range=` chunks of at most 2 MiB **and at most 30 s
+  of media** (from the URL's `clen`/`dur`); downloads use the same 30 s cap on
+  their 8 MiB chunks. Some stream URLs, assigned at random per resolve, answer
+  403 to any request covering more than about a minute, which mostly hit audio
+  (2 MiB ≈ 2 min of itag 251).
+- If a YouTube stream still answers 403, the player re-resolves that video once
+  and resumes from the saved position before skipping or showing an error.
+
 ### Private operations configuration
 - Device inventory, deployment addresses and signing/backup locations are kept
   in ignored `OPERATIONS.local.md`, with executable LAN settings in ignored

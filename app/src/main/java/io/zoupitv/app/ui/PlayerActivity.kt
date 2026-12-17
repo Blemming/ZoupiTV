@@ -169,6 +169,8 @@ class PlayerActivity : ComponentActivity() {
     /** Latches on the first resolved video (see the PlayerView comment below). */
     private val everPlayed = mutableStateOf(false)
     private var resolveJob: kotlinx.coroutines.Job? = null
+    /** The video already given its one fresh re-resolve after a 403. */
+    private var forbiddenRefreshedPage: String? = null
 
     /**
      * Up next can mix podcast episodes in with videos. Those play here, in
@@ -383,6 +385,7 @@ class PlayerActivity : ComponentActivity() {
                             this@PlayerActivity, "player", currentPageUrl, currentTitle,
                             error, detail = error.errorCodeName
                         )
+                        if (refreshAfterForbidden(error)) return
                         // Never leave a frozen screen: skip ahead (playlist) or say why.
                         onPlaybackFailed(error.message ?: error.errorCodeName)
                     }
@@ -676,6 +679,26 @@ class PlayerActivity : ComponentActivity() {
     private fun advanceQueue() {
         if (indexState.intValue < queue.lastIndex) playIndex(indexState.intValue + 1)
         else finish()
+    }
+
+    /**
+     * A 403 from a YouTube stream host usually means this particular set of
+     * stream URLs is bad (randomly assigned per resolve), not the video: a
+     * fresh resolve of the same video plays. Re-resolve once per video, from
+     * the saved position, before treating it as a failure.
+     */
+    private fun refreshAfterForbidden(error: androidx.media3.common.PlaybackException): Boolean {
+        val page = currentPageUrl ?: return false
+        if (io.zoupitv.app.data.SmbPaths.isNetwork(page) || page == forbiddenRefreshedPage) return false
+        val forbidden = generateSequence(error as Throwable) { it.cause }.any {
+            it is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
+                it.responseCode == 403
+        }
+        if (!forbidden) return false
+        forbiddenRefreshedPage = page
+        saveProgress()
+        playIndex(indexState.intValue)
+        return true
     }
 
     private fun onPlaybackFailed(message: String) {

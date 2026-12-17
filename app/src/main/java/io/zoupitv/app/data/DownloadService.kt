@@ -207,12 +207,15 @@ class DownloadService : Service() {
         if (dest.exists()) return
         val part = File(dest.path + ".part")
         var offset = part.length()
+        // Same per-request playback-time cap as streaming: some URLs refuse a
+        // range covering more than about a minute, and 8 MiB of audio is ~8 min.
+        val chunkBytes = StreamChunker.chunkBytesFor(url, total, CHUNK_BYTES)
         while (offset < total) {
             // Parent may have removed the video from settings mid-download.
             if (store.entries().none {
                     it.video.url == entryUrl && it.status == DownloadStatus.DOWNLOADING
                 }) throw AbortedException()
-            val end = minOf(offset + CHUNK_BYTES, total) - 1
+            val end = minOf(offset + chunkBytes, total) - 1
             Http.client.newCall(
                 Request.Builder().url(url).header("Range", "bytes=$offset-$end").build()
             ).execute().use { resp ->
